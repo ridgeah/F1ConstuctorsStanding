@@ -1,0 +1,132 @@
+﻿@page "/"
+@inject IConstructorsChampionshipClient ChampionshipClient
+
+<PageTitle>2026 Constructors' Championship</PageTitle>
+
+<section class="hero">
+    <p class="eyebrow">Formula 1 · 2026</p>
+    <h1>Constructors' Championship</h1>
+    <p class="lede">Live standings from the public F1 API, ordered by championship position.</p>
+</section>
+
+@if (_status == LoadStatus.Loading)
+{
+    <div class="status-card" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Loading the 2026 constructors' standings…</p>
+    </div>
+}
+else if (_status == LoadStatus.Error)
+{
+    <div class="status-card status-card-error" role="alert">
+        <h2>Standings unavailable</h2>
+        <p>@_errorMessage</p>
+        <button type="button" class="retry" @onclick="LoadAsync">Try again</button>
+    </div>
+}
+else if (_status == LoadStatus.Empty)
+{
+    <div class="status-card" role="status">
+        <h2>No 2026 standings yet</h2>
+        <p>The championship table is empty or has not been published. Check back once the season data is available.</p>
+        <button type="button" class="retry" @onclick="LoadAsync">Refresh</button>
+    </div>
+}
+else if (_championship is not null)
+{
+    <div class="table-wrap">
+        <table class="standings">
+            <caption class="visually-hidden">2026 constructors championship standings</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Pos</th>
+                    <th scope="col">Team</th>
+                    <th scope="col" class="num">Pts</th>
+                    <th scope="col" class="num">Wins</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _championship.Standings)
+                {
+                    <tr class="@TeamClass(row.TeamId)">
+                        <td class="pos">@row.Position</td>
+                        <td class="team">
+                            <span class="team-name">@row.TeamName</span>
+                            @if (!string.IsNullOrWhiteSpace(row.Country))
+                            {
+                                <span class="team-country">@row.Country</span>
+                            }
+                        </td>
+                        <td class="num points">@FormatPoints(row.Points)</td>
+                        <td class="num">@row.Wins</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private const int Season = 2026;
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private ConstructorsChampionship? _championship;
+    private string _errorMessage = "The constructors championship could not be loaded. Please try again.";
+    private int _loadId;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        _errorMessage = "The constructors championship could not be loaded. Please try again.";
+
+        try
+        {
+            var championship = await ChampionshipClient.GetAsync(Season);
+            if (loadId != _loadId)
+            {
+                return;
+            }
+
+            _championship = championship;
+            _status = championship.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (ConstructorsChampionshipException ex)
+        {
+            if (loadId != _loadId)
+            {
+                return;
+            }
+
+            _championship = null;
+            _errorMessage = ex.Message;
+            _status = LoadStatus.Error;
+        }
+        catch (Exception)
+        {
+            if (loadId != _loadId)
+            {
+                return;
+            }
+
+            _championship = null;
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private static string FormatPoints(decimal points) =>
+        points % 1 == 0 ? points.ToString("0") : points.ToString("0.0");
+
+    private static string TeamClass(string teamId) =>
+        string.IsNullOrWhiteSpace(teamId) ? "team-row" : $"team-row team-{teamId}";
+
+    private enum LoadStatus
+    {
+        Loading,
+        Ready,
+        Empty,
+        Error
+    }
+}
