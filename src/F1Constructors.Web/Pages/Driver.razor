@@ -15,7 +15,7 @@ else if (_status == LoadStatus.Error)
 }
 else if (_status == LoadStatus.Empty)
 {
-    <section class="hero">
+    <section class="page-hero">
         <h1>Driver not found</h1>
         <p class="lede">No profile matched that driver.</p>
     </section>
@@ -23,7 +23,7 @@ else if (_status == LoadStatus.Empty)
 }
 else if (_page is not null)
 {
-    <section class="hero">
+    <section class="broadcast-hero @Display.TeamClass(_page.TeamId ?? "")">
         <p class="eyebrow">@(_page.ShortName ?? "Driver") · @(_page.Nationality ?? "—")</p>
         <h1>@_page.DriverName</h1>
         <p class="lede">

@@ -15,12 +15,12 @@ else if (_status == LoadStatus.Error)
 }
 else if (_status == LoadStatus.Empty)
 {
-    <section class="hero"><h1>Circuit not found</h1></section>
+    <section class="page-hero"><h1>Circuit not found</h1></section>
     <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="Circuit not found" Message="No profile matched that circuit." OnRetry="LoadAsync" />
 }
 else if (_page is not null)
 {
-    <section class="hero">
+    <section class="page-hero">
         <p class="eyebrow">@_page.City · @_page.Country</p>
         <h1>@_page.CircuitName</h1>
         <p class="lede">
@@ -39,7 +39,7 @@ else if (_page is not null)
         <ol class="calendar-list">
             @foreach (var round in _rounds)
             {
-                <li class="panel">
+                <li class="calendar-row">
                     <p class="eyebrow">Round @round.Round</p>
                     <h2>@round.RaceName</h2>
                     <p>@Display.LocalTime(round.RaceStartUtc, null)</p>

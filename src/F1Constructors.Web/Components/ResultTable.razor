@@ -6,13 +6,26 @@
 }
 else
 {
+    var podium = Rows.Where(row => row.Position is >= 1 and <= 3).OrderBy(row => row.Position).ToList();
+    @if (podium.Count > 0)
+    {
+        var first = podium.FirstOrDefault(row => row.Position == 1);
+        var second = podium.FirstOrDefault(row => row.Position == 2);
+        var third = podium.FirstOrDefault(row => row.Position == 3);
+        <div class="podium" aria-label="Podium">
+            @PodiumPlace(second, "p2", "P2")
+            @PodiumPlace(first, "p1", "P1")
+            @PodiumPlace(third, "p3", "P3")
+        </div>
+    }
     <div class="table-wrap">
-        <table class="standings">
+        <table class="standings standings-results">
+            <caption class="visually-hidden">Full classification</caption>
             <thead>
                 <tr>
                     <th scope="col">Pos</th>
                     <th scope="col">Driver</th>
-                    <th scope="col">Team</th>
+                    <th scope="col" class="team-col">Team</th>
                     <th scope="col" class="num">Grid</th>
                     <th scope="col" class="num">Pts</th>
                     <th scope="col">Time</th>
@@ -23,8 +36,11 @@ else
                 {
                     <tr class="@Display.TeamClass(row.TeamId)">
                         <td class="pos">@Display.Position(row.Position)</td>
-                        <td><a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a></td>
-                        <td><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
+                        <td class="team">
+                            <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                            <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></span>
+                        </td>
+                        <td class="team-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
                         <td class="num">@(row.GridPosition?.ToString() ?? "—")</td>
                         <td class="num points">@Display.Points(row.Points)</td>
                         <td>@(row.Time ?? "—")</td>
@@ -38,4 +54,23 @@ else
 @code {
     [Parameter] public IReadOnlyList<RaceResultRow> Rows { get; set; } = [];
     [Parameter] public int SeasonYear { get; set; }
+
+    private RenderFragment PodiumPlace(RaceResultRow? row, string css, string label) => __builder =>
+    {
+        <article class="podium-place @css @(row is null ? null : Display.TeamClass(row.TeamId))">
+            <div class="podium-copy">
+                @if (row is null)
+                {
+                    <p>Not classified</p>
+                }
+                else
+                {
+                    <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                    <p>@row.TeamName</p>
+                    <p>@(row.Time ?? Display.Points(row.Points) + " pts")</p>
+                }
+            </div>
+            <div class="podium-step">@label</div>
+        </article>
+    };
 }

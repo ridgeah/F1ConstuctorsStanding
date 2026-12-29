@@ -13,3 +13,5 @@ Default: commit this file so a later session can see a mistake that already happ
 | 2026-12-29 | `<base href="/">` makes a skip link of `#main` navigate home | 1 | Skip link uses the current path and focuses `#main` |
 | 2026-12-29 | Blazor renders boolean ARIA attributes as empty strings | 1 | `aria-selected` and `aria-pressed` are written as `"true"` or `"false"` |
 | 2026-12-29 | f1api.dev `/api/current/next` is 404 after the last race, and `/api/2027` is 404 until the calendar is published | 1 | Default season stays on the completed year; home shows an off-season state |
+| 2026-12-29 | A clock override cannot show the in-season home hero after every round already has a winner | 1 | In-season hero checks need calendar data without winners for future rounds, or a fixture clock plus unfinished rounds |
+| 2026-12-29 | Podium cards that size to wrapped names can make P2 look taller than P1 | 1 | Podium uses equal name cards plus stepped gold/silver/bronze bases on a shared baseline |

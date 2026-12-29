@@ -14,7 +14,7 @@ else if (_status == LoadStatus.Error)
 }
 else if (_status == LoadStatus.Empty)
 {
-    <section class="hero">
+    <section class="page-hero">
         <p class="eyebrow">Round @Round</p>
         <h1>Results not published</h1>
         <p class="lede">This round has no classification yet. Session times are on the calendar.</p>
@@ -23,7 +23,7 @@ else if (_status == LoadStatus.Empty)
 }
 else if (_weekend is not null)
 {
-    <section class="hero">
+    <section class="page-hero">
         <p class="eyebrow">Season @SeasonYear · Round @Round</p>
         <h1>@_weekend.RaceName</h1>
         <p class="lede">
