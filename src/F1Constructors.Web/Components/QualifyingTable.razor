@@ -31,7 +31,7 @@ else
                         <td class="team-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
                         <td class="q-early">@(row.Q1 ?? "—")</td>
                         <td class="q-early">@(row.Q2 ?? "—")</td>
-                        <td>@(row.Q3 ?? row.Q2 ?? row.Q1 ?? "—")</td>
+                        <td>@(row.Q3 ?? "—")</td>
                     </tr>
                 }
             </tbody>

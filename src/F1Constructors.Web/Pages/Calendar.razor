@@ -36,7 +36,7 @@ else if (_calendar is not null)
                         <h2>@round.RaceName</h2>
                         <p>
                             <a href="@Season.WithSeason($"/circuit/{round.CircuitId}")">@round.CircuitName</a>
-                            · @round.Country
+                            · @round.City, @round.Country
                             @if (round.HasSprint)
                             {
                                 <span class="badge">Sprint</span>
@@ -66,18 +66,18 @@ else if (_calendar is not null)
                             </li>
                         }
                     </ul>
-                    @if (round.IsComplete(Clock.UtcNow))
-                    {
-                        <p>
-                            Winner: @round.WinnerName
-                            · <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Results</a>
-                        </p>
-                    }
-                    else
-                    {
-                        <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Weekend details</a>
-                    }
                 </details>
+                @if (round.IsComplete(Clock.UtcNow))
+                {
+                    <p>
+                        Winner: @round.WinnerName
+                        · <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Results</a>
+                    </p>
+                }
+                else
+                {
+                    <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Weekend details</a>
+                }
             </li>
         }
     </ol>

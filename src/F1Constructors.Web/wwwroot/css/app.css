@@ -27,6 +27,10 @@
 
 * { box-sizing: border-box; }
 
+html {
+    scroll-padding-bottom: calc(var(--tab-h) + 1rem + var(--safe-bottom));
+}
+
 html, body {
     margin: 0;
     min-height: 100%;
@@ -507,6 +511,10 @@ a { color: var(--text); }
 .standings a, .text-link, .calendar-row a, .hero a, .fav-list a, .mini-standings a, .broadcast-hero a, .page-hero a { color: var(--text); }
 .mini-standings a:hover, .standings a:hover, .text-link:hover { color: var(--gold); }
 .fav-list li, .mini-standings li { align-items: center; }
+.fav-list li {
+    border-left: 4px solid var(--team, transparent);
+    padding-left: 0.55rem;
+}
 .pos { width: 3.2rem; font-family: "Bebas Neue", sans-serif; font-size: 1.45rem; }
 .team { display: flex; flex-direction: column; gap: 0.15rem; }
 .team-name { font-weight: 600; }
@@ -550,12 +558,15 @@ a { color: var(--text); }
 .team-jaguar { --team: #3d8f6e; }
 .team-stewart { --team: #ffffff; }
 .team-arrows { --team: #f07d00; }
-.team-prost { --team: #0033a0; }
+.team-prost { --team: #4d7dff; }
 .team-super_aguri { --team: #ffffff; }
 .team-spyker, .team-midland { --team: #ff6a00; }
 .team-manor { --team: #e10600; }
 .team-ligier { --team: #1d4ed8; }
-.team-tyrrell { --team: #1e3a8a; }
+.team-tyrrell { --team: #5b8def; }
+.team-honda { --team: #e40521; }
+.team-brabham { --team: #1f4e79; }
+.team-mf1 { --team: #c8102e; }
 .team-footwork { --team: #f5f5f5; }
 .team-larrousse { --team: #f97316; }
 .team-simtek { --team: #7c3aed; }
@@ -592,6 +603,7 @@ a { color: var(--text); }
 }
 
 @media (min-width: 768px) {
+    html { scroll-padding-bottom: 0; }
     body { padding: 1.5rem 1.5rem 2.5rem; }
     .site-nav { display: flex; flex-wrap: wrap; }
     .tab-bar { display: none; }

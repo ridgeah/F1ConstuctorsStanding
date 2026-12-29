@@ -8,7 +8,7 @@
 
 @if (_status == LoadStatus.Loading)
 {
-    <section class="hero">
+    <section class="page-hero">
         <p class="eyebrow">Season @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
         <h1>Gridline</h1>
     </section>
@@ -16,6 +16,10 @@
 }
 else if (_status == LoadStatus.Error)
 {
+    <section class="page-hero">
+        <p class="eyebrow">Season @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
+        <h1>Home</h1>
+    </section>
     <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Home unavailable" Message="@_error" OnRetry="LoadAsync" />
 }
 else if (_home is not null)

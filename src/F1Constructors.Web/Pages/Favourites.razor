@@ -38,7 +38,7 @@ else
                 <ul class="fav-list">
                     @foreach (var driver in _drivers)
                     {
-                        <li>
+                        <li class="@Display.TeamClass(driver.TeamId)">
                             <a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a>
                             <FavouriteButton Active="true" Label="@driver.DriverName" OnToggle="() => RemoveDriver(driver.DriverId)" />
                         </li>
@@ -57,7 +57,7 @@ else
                 <ul class="fav-list">
                     @foreach (var team in _teams)
                     {
-                        <li>
+                        <li class="@Display.TeamClass(team.TeamId)">
                             <a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a>
                             <FavouriteButton Active="true" Label="@team.TeamName" OnToggle="() => RemoveTeam(team.TeamId)" />
                         </li>
