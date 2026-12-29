@@ -1,8 +1,120 @@
 ﻿@inherits LayoutComponentBase
+@inject SeasonContext Season
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
 
-<nav class="site-nav" aria-label="Championship">
-    <NavLink href="" Match="NavLinkMatch.All">Constructors</NavLink>
-    <NavLink href="drivers">Drivers</NavLink>
-</nav>
+<a class="skip-link" href="@SkipHref" @onclick="FocusMainAsync" @onclick:preventDefault="true">Skip to content</a>
 
-@Body
+<header class="site-header">
+    <div class="brand-row">
+        <a class="brand" href="@Season.WithSeason("/")">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>
+                <strong>Gridline</strong>
+                <small>Unofficial race companion</small>
+            </span>
+        </a>
+        <label class="season-picker">
+            <span>Season</span>
+            <select value="@Season.SelectedSeason" @onchange="OnSeasonChanged" aria-label="Season">
+                @foreach (var item in Season.Seasons)
+                {
+                    <option value="@item.Year">@item.Year</option>
+                }
+            </select>
+        </label>
+    </div>
+    <nav class="site-nav" aria-label="Primary">
+        <NavLink href="@Season.WithSeason("/")" Match="NavLinkMatch.All">Home</NavLink>
+        <NavLink href="@Season.WithSeason("/calendar")">Calendar</NavLink>
+        <NavLink href="@Season.WithSeason("/constructors")">Constructors</NavLink>
+        <NavLink href="@Season.WithSeason("/drivers")">Drivers</NavLink>
+        <NavLink href="@Season.WithSeason("/favourites")">Favourites</NavLink>
+    </nav>
+</header>
+
+<main id="main" tabindex="-1">
+    @Body
+</main>
+
+<footer class="site-footer">
+    <p>Gridline is an unofficial fan project. It is not associated with Formula 1, the FIA, or any team. Data comes from the public f1api.dev service and is cached on this device.</p>
+</footer>
+
+@code {
+    protected override async Task OnParametersSetAsync()
+    {
+        await Season.EnsureLoadedAsync(ReadSeasonQuery());
+    }
+
+    private string SkipHref
+    {
+        get
+        {
+            var uri = Nav.ToAbsoluteUri(Nav.Uri);
+            return uri.GetLeftPart(UriPartial.Path) + uri.Query + "#main";
+        }
+    }
+
+    private int? ReadSeasonQuery()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in query)
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == "season" && int.TryParse(pair[1], out var year))
+            {
+                return year;
+            }
+        }
+
+        return null;
+    }
+
+    protected override void OnInitialized()
+    {
+        Season.Changed += OnSeasonContextChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private async Task FocusMainAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("gridlineFocusMain");
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private void OnSeasonChanged(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out var year))
+        {
+            Season.Select(year);
+            var uri = Nav.ToAbsoluteUri(Nav.Uri);
+            var path = uri.AbsolutePath;
+            var race = System.Text.RegularExpressions.Regex.Match(path, @"^/races/\d+/(\d+)$");
+            if (race.Success)
+            {
+                path = $"/races/{year}/{race.Groups[1].Value}";
+            }
+
+            Nav.NavigateTo($"{path}?season={year}");
+        }
+    }
+
+    private void OnSeasonContextChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Season.Changed -= OnSeasonContextChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

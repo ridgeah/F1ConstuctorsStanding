@@ -7,13 +7,32 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddHttpClient<IConstructorsChampionshipClient, ConstructorsChampionshipClient>(client =>
+builder.Services.AddHttpClient("f1api", client =>
 {
     client.BaseAddress = new Uri("https://f1api.dev/");
-});
-builder.Services.AddHttpClient<IDriversChampionshipClient, DriversChampionshipClient>(client =>
-{
-    client.BaseAddress = new Uri("https://f1api.dev/");
+    client.Timeout = TimeSpan.FromSeconds(20);
 });
 
+builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddScoped<IResponseCache, BrowserResponseCache>();
+builder.Services.AddScoped<IFavouritesStore, BrowserFavouritesStore>();
+builder.Services.AddScoped<SeasonContext>();
+
+builder.Services.AddScoped<IConstructorsChampionshipClient>(sp =>
+    new ConstructorsChampionshipClient(CreateClient(sp)));
+builder.Services.AddScoped<IDriversChampionshipClient>(sp =>
+    new DriversChampionshipClient(CreateClient(sp)));
+builder.Services.AddScoped<ISeasonCalendarClient>(sp =>
+    new SeasonCalendarClient(CreateClient(sp)));
+builder.Services.AddScoped<IWeekendResultsClient>(sp =>
+    new WeekendResultsClient(CreateClient(sp)));
+builder.Services.AddScoped<IEntityClient>(sp =>
+    new EntityClient(CreateClient(sp)));
+builder.Services.AddScoped<ISeasonsClient>(sp =>
+    new SeasonsClient(CreateClient(sp)));
+builder.Services.AddScoped<IF1Catalog, F1Catalog>();
+
 await builder.Build().RunAsync();
+
+static HttpClient CreateClient(IServiceProvider services) =>
+    services.GetRequiredService<IHttpClientFactory>().CreateClient("f1api");

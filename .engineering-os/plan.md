@@ -1,72 +1,121 @@
-# Plan: 2026 drivers' championship page
+# Plan: Gridline F1 enthusiast app
 
 **Tier:** 3
-**Goal:** Add a 2026 drivers' championship page beside the existing constructors page.
+**Goal:** Expand the 2026 standings POC into a cached, unofficial F1 companion with home, calendar, results, seasons, entity pages, and device favourites.
+**Stacks:** csharp, blazor, api (consumer)
 **Acceptance criteria:**
-- Nav between `/` and `/drivers`; constructors behaviour unchanged
-- Drivers page loads every 2026 driver from f1api.dev, sorted by position, with the agreed columns and gap to leader
-- Loading, empty, and error states; desktop and iPhone width
-- Direct refresh on `/drivers` works
-- Tests for client, mapping, and gap
-- README mentions the drivers page and keeps the live link and owner line
+- Home shows next race countdown, latest result, top of both championships
+- Calendar lists every round with session times in the visitor's local zone
+- Completed rounds show race, qualifying, and sprint results where held
+- Season picker switches standings, calendar, and results; default season rolls over, including off-season and unpublished next season
+- Driver, team, and circuit pages show details and season results, linked from standings and results
+- Favourites persist on the device across reloads
+- Cached data; loading, empty, error-with-retry; stale cache labelled on API failure
+- Existing standings and `/drivers` keep working; Vercel refresh of deep links works
+- Distinctive polished mobile and desktop UI, accessible nav, original branding, unofficial notice
+- Out of scope: accounts, community, live timing, news, paid data
 
 **Non-goals:**
-- Photos, filters, driver detail pages, season picker, constructors pagination, deploy
+- Backend, sign-in, live timing, news, official F1 logos or driver photos, automatic Vercel deploy
 
 ## Shape
 
 - **Types and boundaries:**
-  - `DriverStanding(int Position, string DriverId, string DriverName, int? CarNumber, string TeamId, string TeamName, string? Nationality, decimal Points, int Wins, decimal GapToLeader)`
-  - `DriversChampionship(int Season, IReadOnlyList<DriverStanding> Standings)` with `IsEmpty`
-  - `IDriversChampionshipClient.GetAsync(int season, CancellationToken cancellationToken = default)`
-  - `DriversChampionshipException` for transport, HTTP (except 404), and malformed JSON
-  - JSON DTOs stay internal to `F1Constructors.Core`
-  - UI owns Loading / Ready / Empty / Error
-- **Seams under test:** `IDriversChampionshipClient` with injected `HttpClient` and stubbed `HttpMessageHandler`
-- **Subtract first:** none; constructors client and Home page stay as they are
+  - Keep `IConstructorsChampionshipClient` / `IDriversChampionshipClient` and their models
+  - Add `IClock`, `IResponseCache`, `SeasonResolver`, `IF1Catalog`
+  - Page models: `SeasonInfo`, `SeasonCalendar`, `RaceWeekend`, `SessionTime`, `WeekendResults`, `HomeSnapshot`, `DriverPage`, `TeamPage`, `CircuitPage`, `CachedResult<T>`
+  - JSON DTOs stay internal to Core
+  - Web owns routing, local time display, favourites UI, loading/empty/error/stale
+- **Seams under test:** stubbed `HttpMessageHandler`; `IClock`; `IResponseCache`; `SeasonResolver`; favourites store
+- **Subtract first:** hardcoded `Season = 2026` on pages; `/` as constructors table; two-item nav; "Live standings" copy
 
 ## Slices
 
-### Slice 1: Client maps one drivers page
+### Slice 1: Default season rollover
 
-- **Delivers:** A caller can request season 2026 and receive mapped driver rows from a live-shaped payload.
+- **Delivers:** A caller can resolve the default season for a given instant, including 29 Dec 2026 staying on 2026
 - **Blocked by:** none
-- **Files:** `src/F1Constructors.Core/*`, `tests/F1Constructors.Core.Tests/*`
-- **Interface:** consumes sample JSON; produces `DriversChampionship`
-- **Check:** failing test asserting Antonelli position 1, number 12, Italy, Mercedes, 442 points, 10 wins; fractional points survive
+- **Files:** `SeasonResolver.cs`, `IClock.cs`, tests
+- **Interface:** consumes current calendar + next-year calendar; produces `int season`
+- **Check:** failing tests for in-season, off-season with no 2027, off-season with 2027 calendar, pre-season with empty standings
 - **Verify:** `dotnet test`
 
-### Slice 2: Client pages until every driver is loaded
+### Slice 2: Calendar maps every round and UTC session times
 
-- **Delivers:** All drivers appear even when the API returns multiple `limit`/`offset` pages. `total` is not treated as the field size.
-- **Blocked by:** Slice 1
-- **Files:** `DriversChampionshipClient.cs`, tests
-- **Interface:** same `GetAsync`
-- **Check:** stub returns two full pages then a short page; result contains every driver, requested with increasing offset
+- **Delivers:** Season calendar with 23 rounds, sprint flags, and UTC instants; null times stay null
+- **Blocked by:** none
+- **Files:** calendar client/models, sample JSON, tests
+- **Interface:** `GetCalendarAsync(season)`
+- **Check:** Australia race `2026-03-08T04:00:00Z`; China has sprint; round 16 time is null; 2027 404 is empty
 - **Verify:** `dotnet test`
 
-### Slice 3: Empty, missing, and failed responses plus gap to leader
+### Slice 3: Weekend results including sprint and DNF
 
-- **Delivers:** 404 or empty list is empty; network/HTTP/invalid JSON throw; gap is leader points minus row points
+- **Delivers:** Race, qualifying, and optional sprint classifications for a round
 - **Blocked by:** Slice 2
-- **Files:** client, `DriversChampionship`, tests
-- **Interface:** same `GetAsync`
-- **Check:** tests for 404, empty, 500, 429, invalid JSON, later-page failure, gap 0 for leader and 101 for 442 vs 341
+- **Files:** results client, tests
+- **Interface:** `GetWeekendAsync(season, round)`
+- **Check:** Australia winner Russell; quali Q3 times; China sprint present; Australia sprint 404 means no sprint; DNF position null
 - **Verify:** `dotnet test`
 
-### Slice 4: Drivers page, nav, and README
+### Slice 4: Cache, TTL, and stale fallback
 
-- **Delivers:** `/drivers` shows loading then the table or empty/error; nav switches pages; README documents the page
-- **Blocked by:** Slice 3
-- **Files:** `Drivers.razor`, `MainLayout.razor`, `Program.cs`, `app.css`, `README.md`
-- **Interface:** page consumes `IDriversChampionshipClient`
-- **Check:** `dotnet build`; browser shows real 2026 rows; `/drivers` refresh works
-- **Verify:** browser desktop and iPhone width; constructors `/` still shows constructors table
+- **Delivers:** Repeat reads hit cache; failed refresh returns stale labelled data; 429 does not wipe cache
+- **Blocked by:** Slices 2–3
+- **Files:** `IResponseCache`, catalog wrapper, tests
+- **Interface:** cache get/set; catalog methods return `CachedResult<T>`
+- **Check:** second call does not HTTP; fetch throw after success returns stale; first-call failure throws
+- **Verify:** `dotnet test`
+
+### Slice 5: Home snapshot
+
+- **Delivers:** Next race, latest result, top 3 of both championships for the resolved season
+- **Blocked by:** Slices 1–4
+- **Files:** `F1Catalog`, tests
+- **Interface:** `GetHomeAsync(season?)`
+- **Check:** 29 Dec 2026 has no next race, latest Abu Dhabi, leaders Antonelli and Mercedes; in-season fixture has a next race
+- **Verify:** `dotnet test`
+
+### Slice 6: Driver, team, and circuit pages
+
+- **Delivers:** Entity details plus season results without fetching every round
+- **Blocked by:** Slice 2
+- **Files:** entity clients, tests
+- **Interface:** `GetDriverAsync`, `GetTeamAsync`, `GetCircuitAsync`
+- **Check:** Antonelli 2026 results include sprint at China; Mercedes lists Russell and Antonelli; Albert Park details map integer length
+- **Verify:** `dotnet test`
+
+### Slice 7: Favourites persist
+
+- **Delivers:** Toggle driver/team favourite and read it back after a new store instance
+- **Blocked by:** none
+- **Files:** `IFavouritesStore`, in-memory and localStorage implementations, tests
+- **Interface:** `GetAsync` / `ToggleDriverAsync` / `ToggleTeamAsync`
+- **Check:** toggle on, new store over same backing, still favourited
+- **Verify:** `dotnet test`
+
+### Slice 8: App shell, routes, standings, season picker
+
+- **Delivers:** Home at `/`, constructors at `/constructors`, drivers at `/drivers`, picker, nav, unofficial footer
+- **Blocked by:** Slices 1, 4, 7
+- **Files:** Web pages, layout, `Program.cs`, CSS, `vercel.json`
+- **Interface:** pages consume `IF1Catalog` and season query
+- **Check:** `dotnet build`; `/drivers` still lists 2026 drivers; constructors table on `/constructors`
+- **Verify:** browser desktop and mobile
+
+### Slice 9: Home, calendar, weekend, entity UI
+
+- **Delivers:** Remaining pages with local times, links, favourites, loading/empty/error/stale
+- **Blocked by:** Slices 5–8
+- **Files:** remaining Razor pages, CSS, README
+- **Interface:** catalog page models
+- **Check:** browser: home off-season, calendar local times, China sprint tab, driver/team/circuit, favourite reload, deep link refresh
+- **Verify:** browser desktop ~1280 and mobile ~390; `dotnet test`
 
 ## Checkpoints
 
-- [ ] Shape exit criteria met
-- [ ] Each slice verified before the next
-- [ ] Verify gates run after the last edit
-- [ ] Review: acceptance criteria, blast radius, and secret scan
-- [ ] Re-verify after any review fix, then integrate
+- [x] Shape exit criteria met
+- [x] Each slice verified before the next
+- [x] Verify gates run after the last edit
+- [x] Review: acceptance criteria, blast radius, and secret scan
+- [x] Re-verify after any review fix, then integrate

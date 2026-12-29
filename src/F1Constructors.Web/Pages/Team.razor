@@ -1,0 +1,109 @@
+@page "/team/{TeamId}"
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IFavouritesStore Favourites
+
+<PageTitle>Gridline · @(_page?.TeamName ?? "Team")</PageTitle>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading team profile…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Team unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_status == LoadStatus.Empty)
+{
+    <section class="hero"><h1>Team not found</h1></section>
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="Team not found" Message="No profile matched that team." OnRetry="LoadAsync" />
+}
+else if (_page is not null)
+{
+    <section class="hero">
+        <p class="eyebrow">@(_page.Nationality ?? "Team")</p>
+        <h1>@_page.TeamName</h1>
+        <p class="lede">
+            Championship P@(_page.ChampionshipPosition?.ToString() ?? "—")
+            · @Display.Points(_page.Points ?? 0) pts
+            · first appeared @(_page.FirstAppearance?.ToString() ?? "—")
+        </p>
+        <FavouriteButton Active="_favourite" Label="@_page.TeamName" OnToggle="ToggleAsync" />
+    </section>
+    <StaleBanner Visible="_stale" />
+    @if (_page.Drivers.Count == 0)
+    {
+        <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No drivers listed" Message="This team has no season driver results yet." />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="standings">
+                <thead>
+                    <tr>
+                        <th scope="col">Pos</th>
+                        <th scope="col">Driver</th>
+                        <th scope="col" class="num">Pts</th>
+                        <th scope="col" class="num">Wins</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _page.Drivers)
+                    {
+                        <tr>
+                            <td class="pos">@(row.Position?.ToString() ?? "—")</td>
+                            <td><a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a></td>
+                            <td class="num">@Display.Points(row.Points)</td>
+                            <td class="num">@row.Wins</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public string TeamId { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "season")] public string? SeasonQuery { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private TeamPage? _page;
+    private bool _stale;
+    private bool _favourite;
+    private string _error = "The team profile could not be loaded.";
+    private int _loadId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            var favourites = await Favourites.GetAsync();
+            _favourite = favourites.IsTeamFavourite(TeamId);
+            var result = await Catalog.GetTeamAsync(Season.SelectedSeason ?? Season.DefaultSeason, TeamId);
+            if (loadId != _loadId) return;
+            _page = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsMissing ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (Exception ex)
+        {
+            if (loadId != _loadId) return;
+            _error = ex is F1ApiException api ? api.Message : "The team profile could not be loaded.";
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        var snapshot = await Favourites.ToggleTeamAsync(TeamId);
+        _favourite = snapshot.IsTeamFavourite(TeamId);
+    }
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
+}

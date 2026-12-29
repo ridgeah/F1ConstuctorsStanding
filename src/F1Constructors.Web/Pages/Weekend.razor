@@ -1,0 +1,99 @@
+@page "/races/{SeasonYear:int}/{Round:int}"
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+
+<PageTitle>Gridline · @(_weekend?.RaceName ?? "Weekend")</PageTitle>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading weekend results…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Results unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_status == LoadStatus.Empty)
+{
+    <section class="hero">
+        <p class="eyebrow">Round @Round</p>
+        <h1>Results not published</h1>
+        <p class="lede">This round has no classification yet. Session times are on the calendar.</p>
+    </section>
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No results yet" Message="Check back after the sessions have run." OnRetry="LoadAsync" />
+}
+else if (_weekend is not null)
+{
+    <section class="hero">
+        <p class="eyebrow">Season @SeasonYear · Round @Round</p>
+        <h1>@_weekend.RaceName</h1>
+        <p class="lede">
+            <a href="@Season.WithSeason($"/circuit/{_weekend.CircuitId}")">@_weekend.CircuitName</a>
+        </p>
+    </section>
+    <StaleBanner Visible="_stale" />
+    <div class="tab-row" role="tablist" aria-label="Weekend sessions">
+        <button type="button" role="tab" class="@TabClass("race")" aria-selected="@(_tab == "race" ? "true" : "false")" @onclick='() => _tab = "race"'>Race</button>
+        <button type="button" role="tab" class="@TabClass("qualy")" aria-selected="@(_tab == "qualy" ? "true" : "false")" @onclick='() => _tab = "qualy"'>Qualifying</button>
+        @if (_weekend.HasSprint)
+        {
+            <button type="button" role="tab" class="@TabClass("sprint")" aria-selected="@(_tab == "sprint" ? "true" : "false")" @onclick='() => _tab = "sprint"'>Sprint</button>
+            <button type="button" role="tab" class="@TabClass("sprint-qualy")" aria-selected="@(_tab == "sprint-qualy" ? "true" : "false")" @onclick='() => _tab = "sprint-qualy"'>Sprint qualifying</button>
+        }
+    </div>
+
+    @if (_tab == "race")
+    {
+        <ResultTable Rows="_weekend.Race" SeasonYear="SeasonYear" />
+    }
+    else if (_tab == "qualy")
+    {
+        <QualifyingTable Rows="_weekend.Qualifying" SeasonYear="SeasonYear" />
+    }
+    else if (_tab == "sprint")
+    {
+        <ResultTable Rows="_weekend.SprintRace" SeasonYear="SeasonYear" />
+    }
+    else
+    {
+        <QualifyingTable Rows="_weekend.SprintQualifying" SeasonYear="SeasonYear" />
+    }
+}
+
+@code {
+    [Parameter] public int SeasonYear { get; set; }
+    [Parameter] public int Round { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private WeekendResults? _weekend;
+    private bool _stale;
+    private string _tab = "race";
+    private string _error = "The race weekend results could not be loaded.";
+    private int _loadId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(SeasonYear);
+            var result = await Catalog.GetWeekendAsync(SeasonYear, Round);
+            if (loadId != _loadId) return;
+            _weekend = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (Exception ex)
+        {
+            if (loadId != _loadId) return;
+            _error = ex is F1ApiException api ? api.Message : "The race weekend results could not be loaded.";
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private string TabClass(string tab) => _tab == tab ? "tab active" : "tab";
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
+}

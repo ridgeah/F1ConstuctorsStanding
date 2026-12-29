@@ -1,0 +1,107 @@
+@page "/constructors"
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IFavouritesStore Favourites
+
+<PageTitle>Gridline · Constructors</PageTitle>
+
+<section class="hero">
+    <p class="eyebrow">Formula 1 · @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
+    <h1>Constructors' Championship</h1>
+    <p class="lede">Standings ordered by championship position. Open a team for season details.</p>
+</section>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading constructors' standings…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Standings unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_status == LoadStatus.Empty)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No standings yet" Message="This season has no constructors' table yet." OnRetry="LoadAsync" />
+}
+else if (_championship is not null)
+{
+    <StaleBanner Visible="_stale" />
+    <div class="table-wrap">
+        <table class="standings">
+            <caption class="visually-hidden">Constructors championship standings</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Pos</th>
+                    <th scope="col">Team</th>
+                    <th scope="col" class="num">Pts</th>
+                    <th scope="col" class="num">Wins</th>
+                    <th scope="col"><span class="visually-hidden">Favourite</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _championship.Standings)
+                {
+                    <tr class="@Display.TeamClass(row.TeamId)">
+                        <td class="pos">@row.Position</td>
+                        <td class="team">
+                            <a class="team-name" href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
+                            @if (!string.IsNullOrWhiteSpace(row.Country))
+                            {
+                                <span class="team-country">@row.Country</span>
+                            }
+                        </td>
+                        <td class="num points">@Display.Points(row.Points)</td>
+                        <td class="num">@row.Wins</td>
+                        <td>
+                            <FavouriteButton Active="_favourites.IsTeamFavourite(row.TeamId)" Label="@row.TeamName" OnToggle="() => ToggleTeam(row.TeamId)" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "season")]
+    public string? SeasonQuery { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private ConstructorsChampionship? _championship;
+    private FavouritesSnapshot _favourites = FavouritesSnapshot.Empty;
+    private bool _stale;
+    private string _error = "The constructors championship could not be loaded. Please try again.";
+    private int _loadId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            _favourites = await Favourites.GetAsync();
+            var result = await Catalog.GetConstructorsChampionshipAsync(Season.SelectedSeason ?? Season.DefaultSeason);
+            if (loadId != _loadId) return;
+            _championship = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (Exception ex)
+        {
+            if (loadId != _loadId) return;
+            _championship = null;
+            _error = ex is F1ApiException api ? api.Message : "The constructors championship could not be loaded. Please try again.";
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private async Task ToggleTeam(string teamId)
+    {
+        _favourites = await Favourites.ToggleTeamAsync(teamId);
+    }
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
+}
