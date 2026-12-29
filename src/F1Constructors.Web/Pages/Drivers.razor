@@ -1,42 +1,34 @@
 @page "/drivers"
-@inject IDriversChampionshipClient ChampionshipClient
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IFavouritesStore Favourites
 
-<PageTitle>2026 Drivers' Championship</PageTitle>
+<PageTitle>Gridline · Drivers</PageTitle>
 
 <section class="hero">
-    <p class="eyebrow">Formula 1 · 2026</p>
+    <p class="eyebrow">Formula 1 · @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
     <h1>Drivers' Championship</h1>
-    <p class="lede">Live standings from the public F1 API, ordered by championship position.</p>
+    <p class="lede">Standings ordered by championship position, with gap to the leader.</p>
 </section>
 
 @if (_status == LoadStatus.Loading)
 {
-    <div class="status-card" role="status" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Loading the 2026 drivers' standings…</p>
-    </div>
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading drivers' standings…" />
 }
 else if (_status == LoadStatus.Error)
 {
-    <div class="status-card status-card-error" role="alert">
-        <h2>Standings unavailable</h2>
-        <p>@_errorMessage</p>
-        <button type="button" class="retry" @onclick="LoadAsync">Try again</button>
-    </div>
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Standings unavailable" Message="@_error" OnRetry="LoadAsync" />
 }
 else if (_status == LoadStatus.Empty)
 {
-    <div class="status-card" role="status">
-        <h2>No 2026 standings yet</h2>
-        <p>The championship table is empty or has not been published. Check back once the season data is available.</p>
-        <button type="button" class="retry" @onclick="LoadAsync">Refresh</button>
-    </div>
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No standings yet" Message="This season has no drivers' table yet." OnRetry="LoadAsync" />
 }
 else if (_championship is not null)
 {
+    <StaleBanner Visible="_stale" />
     <div class="table-wrap">
         <table class="standings standings-drivers">
-            <caption class="visually-hidden">2026 drivers championship standings</caption>
+            <caption class="visually-hidden">Drivers championship standings</caption>
             <thead>
                 <tr>
                     <th scope="col">Pos</th>
@@ -47,23 +39,27 @@ else if (_championship is not null)
                     <th scope="col" class="num">Pts</th>
                     <th scope="col" class="num">Wins</th>
                     <th scope="col" class="num">Gap</th>
+                    <th scope="col"><span class="visually-hidden">Favourite</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var row in _championship.Standings)
                 {
-                    <tr class="@TeamClass(row.TeamId)">
+                    <tr class="@Display.TeamClass(row.TeamId)">
                         <td class="pos">@row.Position</td>
                         <td class="team">
-                            <span class="team-name">@row.DriverName</span>
-                            <span class="driver-meta">@FormatCarNumber(row.CarNumber) · @row.TeamName · @(string.IsNullOrWhiteSpace(row.Nationality) ? "—" : row.Nationality)</span>
+                            <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                            <span class="driver-meta">@(row.CarNumber?.ToString() ?? "—") · <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a> · @(string.IsNullOrWhiteSpace(row.Nationality) ? "—" : row.Nationality)</span>
                         </td>
-                        <td class="num driver-col">@FormatCarNumber(row.CarNumber)</td>
-                        <td class="driver-col">@row.TeamName</td>
+                        <td class="num driver-col">@(row.CarNumber?.ToString() ?? "—")</td>
+                        <td class="driver-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
                         <td class="driver-col">@(string.IsNullOrWhiteSpace(row.Nationality) ? "—" : row.Nationality)</td>
-                        <td class="num points">@FormatPoints(row.Points)</td>
+                        <td class="num points">@Display.Points(row.Points)</td>
                         <td class="num">@row.Wins</td>
-                        <td class="num">@FormatPoints(row.GapToLeader)</td>
+                        <td class="num">@Display.Points(row.GapToLeader)</td>
+                        <td>
+                            <FavouriteButton Active="_favourites.IsDriverFavourite(row.DriverId)" Label="@row.DriverName" OnToggle="() => ToggleDriver(row.DriverId)" />
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -72,69 +68,45 @@ else if (_championship is not null)
 }
 
 @code {
-    private const int Season = 2026;
+    [SupplyParameterFromQuery(Name = "season")]
+    public string? SeasonQuery { get; set; }
 
     private LoadStatus _status = LoadStatus.Loading;
     private DriversChampionship? _championship;
-    private string _errorMessage = "The drivers championship could not be loaded. Please try again.";
+    private FavouritesSnapshot _favourites = FavouritesSnapshot.Empty;
+    private bool _stale;
+    private string _error = "The drivers championship could not be loaded. Please try again.";
     private int _loadId;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnParametersSetAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         var loadId = ++_loadId;
         _status = LoadStatus.Loading;
-        _errorMessage = "The drivers championship could not be loaded. Please try again.";
-
         try
         {
-            var championship = await ChampionshipClient.GetAsync(Season);
-            if (loadId != _loadId)
-            {
-                return;
-            }
-
-            _championship = championship;
-            _status = championship.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            _favourites = await Favourites.GetAsync();
+            var result = await Catalog.GetDriversChampionshipAsync(Season.SelectedSeason ?? Season.DefaultSeason);
+            if (loadId != _loadId) return;
+            _championship = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
         }
-        catch (DriversChampionshipException ex)
+        catch (Exception ex)
         {
-            if (loadId != _loadId)
-            {
-                return;
-            }
-
+            if (loadId != _loadId) return;
             _championship = null;
-            _errorMessage = ex.Message;
-            _status = LoadStatus.Error;
-        }
-        catch (Exception)
-        {
-            if (loadId != _loadId)
-            {
-                return;
-            }
-
-            _championship = null;
+            _error = ex is F1ApiException api ? api.Message : "The drivers championship could not be loaded. Please try again.";
             _status = LoadStatus.Error;
         }
     }
 
-    private static string FormatPoints(decimal points) =>
-        points % 1 == 0 ? points.ToString("0") : points.ToString("0.0");
-
-    private static string FormatCarNumber(int? number) =>
-        number is null ? "—" : number.Value.ToString();
-
-    private static string TeamClass(string teamId) =>
-        string.IsNullOrWhiteSpace(teamId) ? "team-row" : $"team-row team-{teamId}";
-
-    private enum LoadStatus
+    private async Task ToggleDriver(string driverId)
     {
-        Loading,
-        Ready,
-        Empty,
-        Error
+        _favourites = await Favourites.ToggleDriverAsync(driverId);
     }
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
 }

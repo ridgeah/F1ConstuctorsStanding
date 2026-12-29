@@ -1,0 +1,127 @@
+@page "/favourites"
+@inject IFavouritesStore FavouritesStore
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+
+<PageTitle>Gridline · Favourites</PageTitle>
+
+<section class="hero">
+    <p class="eyebrow">Saved on this device</p>
+    <h1>Favourites</h1>
+    <p class="lede">Star drivers and teams from the standings. They stay here after a reload. No account needed.</p>
+</section>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading favourites…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Favourites unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_drivers.Count == 0 && _teams.Count == 0)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No favourites yet" Message="Open Drivers or Constructors and tap the star beside a name." />
+}
+else
+{
+    <StaleBanner Visible="_stale" />
+    <div class="home-grid">
+        <article class="panel">
+            <h2>Drivers</h2>
+            @if (_drivers.Count == 0)
+            {
+                <p class="muted">None starred yet.</p>
+            }
+            else
+            {
+                <ul class="fav-list">
+                    @foreach (var driver in _drivers)
+                    {
+                        <li>
+                            <a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a>
+                            <FavouriteButton Active="true" Label="@driver.DriverName" OnToggle="() => RemoveDriver(driver.DriverId)" />
+                        </li>
+                    }
+                </ul>
+            }
+        </article>
+        <article class="panel">
+            <h2>Teams</h2>
+            @if (_teams.Count == 0)
+            {
+                <p class="muted">None starred yet.</p>
+            }
+            else
+            {
+                <ul class="fav-list">
+                    @foreach (var team in _teams)
+                    {
+                        <li>
+                            <a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a>
+                            <FavouriteButton Active="true" Label="@team.TeamName" OnToggle="() => RemoveTeam(team.TeamId)" />
+                        </li>
+                    }
+                </ul>
+            }
+        </article>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "season")] public string? SeasonQuery { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private List<DriverStanding> _drivers = [];
+    private List<ConstructorStanding> _teams = [];
+    private string _error = "Favourites could not be loaded.";
+    private bool _stale;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            var snapshot = await FavouritesStore.GetAsync();
+            var season = Season.SelectedSeason ?? Season.DefaultSeason;
+            var drivers = await Catalog.GetDriversChampionshipAsync(season);
+            var teams = await Catalog.GetConstructorsChampionshipAsync(season);
+            _stale = drivers.IsStale || teams.IsStale;
+            _drivers = drivers.Value.Standings.Where(row => snapshot.IsDriverFavourite(row.DriverId)).ToList();
+            _teams = teams.Value.Standings.Where(row => snapshot.IsTeamFavourite(row.TeamId)).ToList();
+
+            foreach (var id in snapshot.DriverIds.Where(id => _drivers.All(row => row.DriverId != id)))
+            {
+                _drivers.Add(new DriverStanding(0, id, id, null, "", "", null, 0, 0, 0));
+            }
+
+            foreach (var id in snapshot.TeamIds.Where(id => _teams.All(row => row.TeamId != id)))
+            {
+                _teams.Add(new ConstructorStanding(0, id, id, null, 0, 0));
+            }
+
+            _status = LoadStatus.Ready;
+        }
+        catch (Exception)
+        {
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private async Task RemoveDriver(string driverId)
+    {
+        await FavouritesStore.ToggleDriverAsync(driverId);
+        await LoadAsync();
+    }
+
+    private async Task RemoveTeam(string teamId)
+    {
+        await FavouritesStore.ToggleTeamAsync(teamId);
+        await LoadAsync();
+    }
+
+    private enum LoadStatus { Loading, Ready, Error }
+}

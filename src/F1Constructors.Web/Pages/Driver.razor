@@ -1,0 +1,119 @@
+@page "/driver/{DriverId}"
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IFavouritesStore Favourites
+
+<PageTitle>Gridline · @(_page?.DriverName ?? "Driver")</PageTitle>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading driver profile…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Driver unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_status == LoadStatus.Empty)
+{
+    <section class="hero">
+        <h1>Driver not found</h1>
+        <p class="lede">No profile matched that driver.</p>
+    </section>
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="Driver not found" Message="No profile matched that driver." OnRetry="LoadAsync" />
+}
+else if (_page is not null)
+{
+    <section class="hero">
+        <p class="eyebrow">@(_page.ShortName ?? "Driver") · @(_page.Nationality ?? "—")</p>
+        <h1>@_page.DriverName</h1>
+        <p class="lede">
+            No. @(_page.CarNumber?.ToString() ?? "—")
+            @if (!string.IsNullOrWhiteSpace(_page.TeamId))
+            {
+                <span> · <a href="@Season.WithSeason($"/team/{_page.TeamId}")">@_page.TeamName</a></span>
+            }
+        </p>
+        <FavouriteButton Active="_favourite" Label="@_page.DriverName" OnToggle="ToggleAsync" />
+    </section>
+    <StaleBanner Visible="_stale" />
+    @if (_page.Results.Count == 0)
+    {
+        <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No season results" Message="This driver has no classified results for the selected season." />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="standings">
+                <thead>
+                    <tr>
+                        <th scope="col">Rd</th>
+                        <th scope="col">Race</th>
+                        <th scope="col" class="num">Finish</th>
+                        <th scope="col" class="num">Pts</th>
+                        <th scope="col" class="num">Sprint</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _page.Results)
+                    {
+                        <tr>
+                            <td>@row.Round</td>
+                            <td>
+                                <a href="@Season.WithSeason($"/races/{Season.SelectedSeason}/{row.Round}")">@row.RaceName</a>
+                                · <a href="@Season.WithSeason($"/circuit/{row.CircuitId}")">@row.CircuitName</a>
+                            </td>
+                            <td class="num">@Display.Position(row.FinishPosition)</td>
+                            <td class="num">@Display.Points(row.Points)</td>
+                            <td class="num">@(row.SprintFinishPosition is null ? "—" : Display.Position(row.SprintFinishPosition))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public string DriverId { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "season")] public string? SeasonQuery { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private DriverPage? _page;
+    private bool _stale;
+    private bool _favourite;
+    private string _error = "The driver profile could not be loaded.";
+    private int _loadId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            var favourites = await Favourites.GetAsync();
+            _favourite = favourites.IsDriverFavourite(DriverId);
+            var result = await Catalog.GetDriverAsync(Season.SelectedSeason ?? Season.DefaultSeason, DriverId);
+            if (loadId != _loadId) return;
+            _page = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsMissing ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (Exception ex)
+        {
+            if (loadId != _loadId) return;
+            _error = ex is F1ApiException api ? api.Message : "The driver profile could not be loaded.";
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        var snapshot = await Favourites.ToggleDriverAsync(DriverId);
+        _favourite = snapshot.IsDriverFavourite(DriverId);
+    }
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
+}

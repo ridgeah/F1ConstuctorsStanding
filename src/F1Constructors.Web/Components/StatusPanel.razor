@@ -1,0 +1,40 @@
+@if (Kind == StatusKind.Loading)
+{
+    <div class="status-card" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>@Message</p>
+    </div>
+}
+else if (Kind == StatusKind.Error)
+{
+    <div class="status-card status-card-error" role="alert">
+        <h2>@Title</h2>
+        <p>@Message</p>
+        <button type="button" class="retry" @onclick="OnRetry">Try again</button>
+    </div>
+}
+else if (Kind == StatusKind.Empty)
+{
+    <div class="status-card" role="status">
+        <h2>@Title</h2>
+        <p>@Message</p>
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="retry" @onclick="OnRetry">Refresh</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public StatusKind Kind { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    public enum StatusKind
+    {
+        Loading,
+        Empty,
+        Error
+    }
+}

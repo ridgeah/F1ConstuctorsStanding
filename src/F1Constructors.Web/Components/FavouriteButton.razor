@@ -1,0 +1,16 @@
+<button type="button"
+        class="fav @(Active ? "fav-on" : null)"
+        aria-pressed="@(Active ? "true" : "false")"
+        aria-label="@(Active ? $"Remove {Label} from favourites" : $"Add {Label} to favourites")"
+        @onclick="Toggle"
+        @onclick:stopPropagation="true">
+    @(Active ? "★" : "☆")
+</button>
+
+@code {
+    [Parameter] public bool Active { get; set; }
+    [Parameter] public string Label { get; set; } = "item";
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    private Task Toggle() => OnToggle.InvokeAsync();
+}

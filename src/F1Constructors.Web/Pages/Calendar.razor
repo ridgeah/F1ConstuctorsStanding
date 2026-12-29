@@ -1,0 +1,100 @@
+@page "/calendar"
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IClock Clock
+
+<PageTitle>Gridline · Calendar</PageTitle>
+
+<section class="hero">
+    <p class="eyebrow">Season @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
+    <h1>Race calendar</h1>
+    <p class="lede">Every session is shown in your local time zone (@TimeZoneInfo.Local.Id).</p>
+</section>
+
+@if (_status == LoadStatus.Loading)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading the season calendar…" />
+}
+else if (_status == LoadStatus.Error)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Calendar unavailable" Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_status == LoadStatus.Empty)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No rounds published" Message="This season does not have a calendar yet." OnRetry="LoadAsync" />
+}
+else if (_calendar is not null)
+{
+    <StaleBanner Visible="_stale" />
+    <ol class="calendar-list">
+        @foreach (var round in _calendar.Rounds)
+        {
+            <li class="panel calendar-card" @key="round.Round">
+                <div class="calendar-head">
+                    <p class="eyebrow">Round @round.Round @(round.HasSprint ? "· Sprint" : null)</p>
+                    <h2>@round.RaceName</h2>
+                    <p>
+                        <a href="@Season.WithSeason($"/circuit/{round.CircuitId}")">@round.CircuitName</a>
+                        · @round.City, @round.Country
+                    </p>
+                </div>
+                <ul class="session-list">
+                    @foreach (var session in round.Sessions)
+                    {
+                        <li>
+                            <span>@session.Name</span>
+                            <time>@Display.LocalTime(session.StartUtc, session.Date)</time>
+                        </li>
+                    }
+                </ul>
+                @if (round.IsComplete(Clock.UtcNow))
+                {
+                    <p>
+                        Winner: @round.WinnerName
+                        · <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Results</a>
+                    </p>
+                }
+                else
+                {
+                    <a class="text-link" href="@Season.WithSeason($"/races/{_calendar.Season}/{round.Round}")">Weekend details</a>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "season")]
+    public string? SeasonQuery { get; set; }
+
+    private LoadStatus _status = LoadStatus.Loading;
+    private SeasonCalendar? _calendar;
+    private bool _stale;
+    private string _error = "The race calendar could not be loaded.";
+    private int _loadId;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var loadId = ++_loadId;
+        _status = LoadStatus.Loading;
+        try
+        {
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            var result = await Catalog.GetCalendarAsync(Season.SelectedSeason ?? Season.DefaultSeason);
+            if (loadId != _loadId) return;
+            _calendar = result.Value;
+            _stale = result.IsStale;
+            _status = result.Value.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+        }
+        catch (Exception ex)
+        {
+            if (loadId != _loadId) return;
+            _error = ex is F1ApiException api ? api.Message : "The race calendar could not be loaded.";
+            _status = LoadStatus.Error;
+        }
+    }
+
+    private enum LoadStatus { Loading, Ready, Empty, Error }
+}

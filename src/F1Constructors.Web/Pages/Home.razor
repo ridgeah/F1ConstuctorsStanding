@@ -1,132 +1,142 @@
 ﻿@page "/"
-@inject IConstructorsChampionshipClient ChampionshipClient
+@inject IF1Catalog Catalog
+@inject SeasonContext Season
+@inject IClock Clock
+@implements IDisposable
 
-<PageTitle>2026 Constructors' Championship</PageTitle>
+<PageTitle>Gridline · Home</PageTitle>
 
 <section class="hero">
-    <p class="eyebrow">Formula 1 · 2026</p>
-    <h1>Constructors' Championship</h1>
-    <p class="lede">Live standings from the public F1 API, ordered by championship position.</p>
+    <p class="eyebrow">Season @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
+    <h1>The weekend, in your time zone.</h1>
+    <p class="lede">Next race, latest result, and the championship fight — cached on this device.</p>
 </section>
 
 @if (_status == LoadStatus.Loading)
 {
-    <div class="status-card" role="status" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Loading the 2026 constructors' standings…</p>
-    </div>
+    <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading the latest championship picture…" />
 }
 else if (_status == LoadStatus.Error)
 {
-    <div class="status-card status-card-error" role="alert">
-        <h2>Standings unavailable</h2>
-        <p>@_errorMessage</p>
-        <button type="button" class="retry" @onclick="LoadAsync">Try again</button>
-    </div>
+    <StatusPanel Kind="StatusPanel.StatusKind.Error" Title="Home unavailable" Message="@_error" OnRetry="LoadAsync" />
 }
-else if (_status == LoadStatus.Empty)
+else if (_home is not null)
 {
-    <div class="status-card" role="status">
-        <h2>No 2026 standings yet</h2>
-        <p>The championship table is empty or has not been published. Check back once the season data is available.</p>
-        <button type="button" class="retry" @onclick="LoadAsync">Refresh</button>
-    </div>
-}
-else if (_championship is not null)
-{
-    <div class="table-wrap">
-        <table class="standings">
-            <caption class="visually-hidden">2026 constructors championship standings</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Pos</th>
-                    <th scope="col">Team</th>
-                    <th scope="col" class="num">Pts</th>
-                    <th scope="col" class="num">Wins</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in _championship.Standings)
+    <StaleBanner Visible="_stale" />
+    <div class="home-grid">
+        <article class="panel panel-feature">
+            <p class="eyebrow">Next race</p>
+            @if (_home.NextRace is null)
+            {
+                <h2>@(_home.IsOffSeason && _home.LatestResult is not null ? "Season complete" : "No upcoming race")</h2>
+                <p class="muted">No upcoming round is published for this view. Check the calendar, or pick another year.</p>
+            }
+            else
+            {
+                <h2>@_home.NextRace.RaceName</h2>
+                <p>@_home.NextRace.CircuitName · @_home.NextRace.Country</p>
+                <p class="countdown" aria-live="polite">@_countdown</p>
+                <p class="muted">@Display.LocalTime(_home.NextRace.RaceStartUtc, null)</p>
+                <a class="text-link" href="@($"/races/{_home.NextRaceSeason ?? _home.SelectedSeason}/{_home.NextRace.Round}?season={_home.NextRaceSeason ?? _home.SelectedSeason}")">Weekend details</a>
+            }
+        </article>
+        <article class="panel">
+            <p class="eyebrow">Latest result</p>
+            @if (_home.LatestResult is null)
+            {
+                <h2>No result yet</h2>
+                <p class="muted">This season has not produced a classified race.</p>
+            }
+            else
+            {
+                <h2>@_home.LatestResult.RaceName</h2>
+                <p>Winner: @_home.LatestResult.WinnerName</p>
+                <a class="text-link" href="@($"/races/{_home.LatestResultSeason ?? _home.ChampionshipSeason}/{_home.LatestResult.Round}?season={_home.LatestResultSeason ?? _home.ChampionshipSeason}")">Full classification</a>
+            }
+        </article>
+        <article class="panel">
+            <p class="eyebrow">Drivers · @_home.ChampionshipSeason</p>
+            @if (_home.ChampionshipsFromPreviousSeason)
+            {
+                <p class="muted">Showing the previous season until this year has standings.</p>
+            }
+            <ol class="mini-standings">
+                @foreach (var row in _home.TopDrivers)
                 {
-                    <tr class="@TeamClass(row.TeamId)">
-                        <td class="pos">@row.Position</td>
-                        <td class="team">
-                            <span class="team-name">@row.TeamName</span>
-                            @if (!string.IsNullOrWhiteSpace(row.Country))
-                            {
-                                <span class="team-country">@row.Country</span>
-                            }
-                        </td>
-                        <td class="num points">@FormatPoints(row.Points)</td>
-                        <td class="num">@row.Wins</td>
-                    </tr>
+                    <li>
+                        <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                        <span>@Display.Points(row.Points) pts</span>
+                    </li>
                 }
-            </tbody>
-        </table>
+            </ol>
+            <a class="text-link" href="@Season.WithSeason("/drivers")">Full drivers' table</a>
+        </article>
+        <article class="panel">
+            <p class="eyebrow">Constructors · @_home.ChampionshipSeason</p>
+            <ol class="mini-standings">
+                @foreach (var row in _home.TopConstructors)
+                {
+                    <li>
+                        <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
+                        <span>@Display.Points(row.Points) pts</span>
+                    </li>
+                }
+            </ol>
+            <a class="text-link" href="@Season.WithSeason("/constructors")">Full constructors' table</a>
+        </article>
     </div>
 }
 
 @code {
-    private const int Season = 2026;
+    [SupplyParameterFromQuery(Name = "season")]
+    public string? SeasonQuery { get; set; }
 
     private LoadStatus _status = LoadStatus.Loading;
-    private ConstructorsChampionship? _championship;
-    private string _errorMessage = "The constructors championship could not be loaded. Please try again.";
+    private HomeSnapshot? _home;
+    private bool _stale;
+    private string _error = "The home page could not be loaded.";
+    private string _countdown = "";
+    private Timer? _timer;
     private int _loadId;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnParametersSetAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         var loadId = ++_loadId;
         _status = LoadStatus.Loading;
-        _errorMessage = "The constructors championship could not be loaded. Please try again.";
-
         try
         {
-            var championship = await ChampionshipClient.GetAsync(Season);
-            if (loadId != _loadId)
+            await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
+            var result = await Catalog.GetHomeAsync(Season.SelectedSeason);
+            if (loadId != _loadId) return;
+            _home = result.Value;
+            _stale = result.IsStale;
+            _status = LoadStatus.Ready;
+            UpdateCountdown();
+            _timer ??= new Timer(_ => InvokeAsync(() =>
             {
-                return;
-            }
-
-            _championship = championship;
-            _status = championship.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+                UpdateCountdown();
+                StateHasChanged();
+            }), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         }
-        catch (ConstructorsChampionshipException ex)
+        catch (Exception ex)
         {
-            if (loadId != _loadId)
-            {
-                return;
-            }
-
-            _championship = null;
-            _errorMessage = ex.Message;
-            _status = LoadStatus.Error;
-        }
-        catch (Exception)
-        {
-            if (loadId != _loadId)
-            {
-                return;
-            }
-
-            _championship = null;
+            if (loadId != _loadId) return;
+            _error = ex is F1ApiException api ? api.Message : "The home page could not be loaded.";
             _status = LoadStatus.Error;
         }
     }
 
-    private static string FormatPoints(decimal points) =>
-        points % 1 == 0 ? points.ToString("0") : points.ToString("0.0");
-
-    private static string TeamClass(string teamId) =>
-        string.IsNullOrWhiteSpace(teamId) ? "team-row" : $"team-row team-{teamId}";
-
-    private enum LoadStatus
+    private void UpdateCountdown()
     {
-        Loading,
-        Ready,
-        Empty,
-        Error
+        if (_home?.NextRace?.RaceStartUtc is { } start)
+        {
+            _countdown = Display.Countdown(start, Clock.UtcNow);
+        }
     }
+
+    public void Dispose() => _timer?.Dispose();
+
+    private enum LoadStatus { Loading, Ready, Error }
 }

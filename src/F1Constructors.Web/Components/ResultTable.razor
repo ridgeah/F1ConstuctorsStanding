@@ -1,0 +1,41 @@
+@inject SeasonContext Season
+
+@if (Rows.Count == 0)
+{
+    <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="No classification" Message="This session has no published results." />
+}
+else
+{
+    <div class="table-wrap">
+        <table class="standings">
+            <thead>
+                <tr>
+                    <th scope="col">Pos</th>
+                    <th scope="col">Driver</th>
+                    <th scope="col">Team</th>
+                    <th scope="col" class="num">Grid</th>
+                    <th scope="col" class="num">Pts</th>
+                    <th scope="col">Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr class="@Display.TeamClass(row.TeamId)">
+                        <td class="pos">@Display.Position(row.Position)</td>
+                        <td><a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a></td>
+                        <td><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
+                        <td class="num">@(row.GridPosition?.ToString() ?? "—")</td>
+                        <td class="num points">@Display.Points(row.Points)</td>
+                        <td>@(row.Time ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<RaceResultRow> Rows { get; set; } = [];
+    [Parameter] public int SeasonYear { get; set; }
+}

@@ -1,0 +1,8 @@
+@if (Visible)
+{
+    <p class="stale-banner" role="status">Showing saved data from an earlier visit because the live feed could not be reached.</p>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+}
