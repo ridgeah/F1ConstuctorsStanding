@@ -40,6 +40,39 @@ internal static class Display
         return $"{remaining.Hours}h {remaining.Minutes}m {remaining.Seconds}s";
     }
 
+    public static CountdownParts SplitCountdown(DateTimeOffset target, DateTimeOffset now)
+    {
+        var remaining = target - now;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return new CountdownParts(0, 0, 0, 0, true);
+        }
+
+        return new CountdownParts(
+            (int)remaining.TotalDays,
+            remaining.Hours,
+            remaining.Minutes,
+            remaining.Seconds,
+            false);
+    }
+
+    public static string CompactTime(DateTimeOffset? utc, DateOnly? date)
+    {
+        if (utc is not null)
+        {
+            return utc.Value.ToLocalTime().ToString("d MMM · HH:mm", CultureInfo.CurrentCulture);
+        }
+
+        if (date is not null)
+        {
+            return date.Value.ToString("d MMM", CultureInfo.CurrentCulture) + " · TBC";
+        }
+
+        return "TBC";
+    }
+
+    public readonly record struct CountdownParts(int Days, int Hours, int Minutes, int Seconds, bool Started);
+
     public static string Position(int? position) => position is null ? "DNF" : position.Value.ToString(CultureInfo.InvariantCulture);
 
     public static string TeamClass(string teamId) =>

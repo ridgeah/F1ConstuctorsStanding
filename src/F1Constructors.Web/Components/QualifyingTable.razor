@@ -7,14 +7,15 @@
 else
 {
     <div class="table-wrap">
-        <table class="standings">
+        <table class="standings standings-qualy">
+            <caption class="visually-hidden">Qualifying classification</caption>
             <thead>
                 <tr>
                     <th scope="col">Pos</th>
                     <th scope="col">Driver</th>
-                    <th scope="col">Team</th>
-                    <th scope="col">Q1</th>
-                    <th scope="col">Q2</th>
+                    <th scope="col" class="team-col">Team</th>
+                    <th scope="col" class="q-early">Q1</th>
+                    <th scope="col" class="q-early">Q2</th>
                     <th scope="col">Q3</th>
                 </tr>
             </thead>
@@ -23,10 +24,13 @@ else
                 {
                     <tr class="@Display.TeamClass(row.TeamId)">
                         <td class="pos">@(row.GridPosition?.ToString() ?? "—")</td>
-                        <td><a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a></td>
-                        <td><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
-                        <td>@(row.Q1 ?? "—")</td>
-                        <td>@(row.Q2 ?? "—")</td>
+                        <td class="team">
+                            <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                            <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a> · Q1 @(row.Q1 ?? "—") · Q2 @(row.Q2 ?? "—")</span>
+                        </td>
+                        <td class="team-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
+                        <td class="q-early">@(row.Q1 ?? "—")</td>
+                        <td class="q-early">@(row.Q2 ?? "—")</td>
                         <td>@(row.Q3 ?? "—")</td>
                     </tr>
                 }

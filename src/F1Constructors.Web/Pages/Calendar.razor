@@ -5,10 +5,10 @@
 
 <PageTitle>Gridline · Calendar</PageTitle>
 
-<section class="hero">
+<section class="page-hero">
     <p class="eyebrow">Season @(Season.SelectedSeason ?? Season.DefaultSeason)</p>
     <h1>Race calendar</h1>
-    <p class="lede">Every session is shown in your local time zone (@TimeZoneInfo.Local.Id).</p>
+    <p class="lede">Rounds in your local time zone (@TimeZoneInfo.Local.Id). Open a round for session times.</p>
 </section>
 
 @if (_status == LoadStatus.Loading)
@@ -29,24 +29,44 @@ else if (_calendar is not null)
     <ol class="calendar-list">
         @foreach (var round in _calendar.Rounds)
         {
-            <li class="panel calendar-card" @key="round.Round">
-                <div class="calendar-head">
-                    <p class="eyebrow">Round @round.Round @(round.HasSprint ? "· Sprint" : null)</p>
-                    <h2>@round.RaceName</h2>
-                    <p>
-                        <a href="@Season.WithSeason($"/circuit/{round.CircuitId}")">@round.CircuitName</a>
-                        · @round.City, @round.Country
-                    </p>
+            <li class="calendar-row" @key="round.Round">
+                <div class="calendar-main">
+                    <span class="round-no">@round.Round.ToString("00")</span>
+                    <div class="calendar-copy">
+                        <h2>@round.RaceName</h2>
+                        <p>
+                            <a href="@Season.WithSeason($"/circuit/{round.CircuitId}")">@round.CircuitName</a>
+                            · @round.City, @round.Country
+                            @if (round.HasSprint)
+                            {
+                                <span class="badge">Sprint</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="calendar-side">
+                        <strong>@Display.CompactTime(round.RaceStartUtc, round.RaceDate)</strong>
+                        @if (round.IsComplete(Clock.UtcNow))
+                        {
+                            <span>@(round.WinnerName ?? "Complete")</span>
+                        }
+                        else
+                        {
+                            <span>Upcoming</span>
+                        }
+                    </div>
                 </div>
-                <ul class="session-list">
-                    @foreach (var session in round.Sessions)
-                    {
-                        <li>
-                            <span>@session.Name</span>
-                            <time>@Display.LocalTime(session.StartUtc, session.Date)</time>
-                        </li>
-                    }
-                </ul>
+                <details class="round-sessions">
+                    <summary>Session times</summary>
+                    <ul class="session-list">
+                        @foreach (var session in round.Sessions)
+                        {
+                            <li>
+                                <span>@session.Name</span>
+                                <time>@Display.LocalTime(session.StartUtc, session.Date)</time>
+                            </li>
+                        }
+                    </ul>
+                </details>
                 @if (round.IsComplete(Clock.UtcNow))
                 {
                     <p>

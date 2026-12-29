@@ -15,12 +15,12 @@ else if (_status == LoadStatus.Error)
 }
 else if (_status == LoadStatus.Empty)
 {
-    <section class="hero"><h1>Team not found</h1></section>
+    <section class="page-hero"><h1>Team not found</h1></section>
     <StatusPanel Kind="StatusPanel.StatusKind.Empty" Title="Team not found" Message="No profile matched that team." OnRetry="LoadAsync" />
 }
 else if (_page is not null)
 {
-    <section class="hero">
+    <section class="broadcast-hero @Display.TeamClass(_page.TeamId)">
         <p class="eyebrow">@(_page.Nationality ?? "Team")</p>
         <h1>@_page.TeamName</h1>
         <p class="lede">
