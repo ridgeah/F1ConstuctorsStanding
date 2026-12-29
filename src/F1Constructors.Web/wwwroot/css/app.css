@@ -33,8 +33,36 @@ body {
 }
 
 #app {
-    max-width: 760px;
+    max-width: 980px;
     margin: 0 auto;
+}
+
+.site-nav {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.25rem 0 0.5rem;
+}
+
+.site-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-family: "Barlow Condensed", sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.55rem 0.9rem;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg-elevated);
+}
+
+.site-nav a.active {
+    color: var(--text);
+    border-color: var(--accent);
+    background: var(--accent-soft);
 }
 
 .hero {
@@ -179,9 +207,14 @@ h1 {
     font-weight: 600;
 }
 
-.team-country {
+.team-country,
+.driver-meta {
     color: var(--muted);
     font-size: 0.92rem;
+}
+
+.driver-meta {
+    display: none;
 }
 
 .num {
@@ -291,6 +324,26 @@ h1 {
     .standings thead th:nth-child(4),
     .standings td:nth-child(4) {
         padding-right: 0.75rem;
+    }
+
+    .standings-drivers th,
+    .standings-drivers td {
+        padding: 0.75rem 0.45rem;
+        font-size: 0.92rem;
+    }
+
+    .standings-drivers .pos {
+        font-size: 1.2rem;
+    }
+
+    .standings-drivers .driver-col,
+    .standings-drivers thead .driver-col {
+        display: none;
+    }
+
+    .standings-drivers .driver-meta {
+        display: block;
+        margin-top: 0.15rem;
     }
 
     .team-name {

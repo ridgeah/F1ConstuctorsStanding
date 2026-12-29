@@ -13,6 +13,8 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 
     public HttpRequestMessage? LastRequest { get; private set; }
 
+    public List<HttpRequestMessage> Requests { get; } = [];
+
     public static StubHttpMessageHandler Json(HttpStatusCode statusCode, string json) =>
         new(_ => new HttpResponseMessage(statusCode)
         {
@@ -24,6 +26,7 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         CancellationToken cancellationToken)
     {
         LastRequest = request;
+        Requests.Add(request);
         return Task.FromResult(_respond(request));
     }
 }

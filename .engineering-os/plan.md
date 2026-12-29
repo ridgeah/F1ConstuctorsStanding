@@ -1,60 +1,67 @@
-# Plan: 2026 constructors championship Blazor WASM app
+# Plan: 2026 drivers' championship page
 
 **Tier:** 3
-**Goal:** Show the 2026 Formula 1 Constructors' Championship from f1api.dev in a phone-friendly Blazor WebAssembly app.
+**Goal:** Add a 2026 drivers' championship page beside the existing constructors page.
 **Acceptance criteria:**
-- Blazor WebAssembly on latest stable .NET that installs here
-- Calls `GET https://f1api.dev/api/2026/constructors-championship`
-- Table: position, team name, nationality, points, wins
-- Phone and desktop layout
-- Loading, error, and empty states
-- Typed HttpClient behind `IConstructorsChampionshipClient`
-- xUnit tests with stubbed handler and sample JSON
-- Real standings render; screenshot captured
+- Nav between `/` and `/drivers`; constructors behaviour unchanged
+- Drivers page loads every 2026 driver from f1api.dev, sorted by position, with the agreed columns and gap to leader
+- Loading, empty, and error states; desktop and iPhone width
+- Direct refresh on `/drivers` works
+- Tests for client, mapping, and gap
+- README mentions the drivers page and keeps the live link and owner line
 
 **Non-goals:**
-- Drivers' championship, race calendar, auth, custom API proxy, season picker
+- Photos, filters, driver detail pages, season picker, constructors pagination, deploy
 
 ## Shape
 
 - **Types and boundaries:**
-  - `ConstructorStanding(int Position, string TeamId, string TeamName, string? Country, decimal Points, int Wins)`
-  - `ConstructorsChampionship(int Season, IReadOnlyList<ConstructorStanding> Standings)` with `IsEmpty`
-  - `IConstructorsChampionshipClient.GetAsync(int season, CancellationToken cancellationToken = default)` returns `ConstructorsChampionship`
-  - `ConstructorsChampionshipException` for transport, HTTP (except 404), and malformed JSON
+  - `DriverStanding(int Position, string DriverId, string DriverName, int? CarNumber, string TeamId, string TeamName, string? Nationality, decimal Points, int Wins, decimal GapToLeader)`
+  - `DriversChampionship(int Season, IReadOnlyList<DriverStanding> Standings)` with `IsEmpty`
+  - `IDriversChampionshipClient.GetAsync(int season, CancellationToken cancellationToken = default)`
+  - `DriversChampionshipException` for transport, HTTP (except 404), and malformed JSON
   - JSON DTOs stay internal to `F1Constructors.Core`
-  - UI owns view state: Loading / Ready / Empty / Error
-- **Seams under test:** `IConstructorsChampionshipClient` with injected `HttpClient` and stubbed `HttpMessageHandler`
-- **Subtract first:** replace the placeholder README after the app exists; no other dead code
+  - UI owns Loading / Ready / Empty / Error
+- **Seams under test:** `IDriversChampionshipClient` with injected `HttpClient` and stubbed `HttpMessageHandler`
+- **Subtract first:** none; constructors client and Home page stay as they are
 
 ## Slices
 
-### Slice 1: Client maps 2026 standings JSON
+### Slice 1: Client maps one drivers page
 
-- **Delivers:** A caller can request season 2026 and receive ordered standings with name, country, points, and wins.
+- **Delivers:** A caller can request season 2026 and receive mapped driver rows from a live-shaped payload.
 - **Blocked by:** none
-- **Files:** `F1Constructors.sln`, `src/F1Constructors.Core/*`, `tests/F1Constructors.Core.Tests/*`
-- **Interface:** consumes sample JSON shaped like the live payload; produces `ConstructorsChampionship`
-- **Check:** failing xUnit test that deserializes the live-shaped sample and asserts Mercedes position 1, 736 points, 13 wins, country Germany; fractional points `613.5` survive as decimal
-- **Verify:** `dotnet test` passes for the mapping tests
+- **Files:** `src/F1Constructors.Core/*`, `tests/F1Constructors.Core.Tests/*`
+- **Interface:** consumes sample JSON; produces `DriversChampionship`
+- **Check:** failing test asserting Antonelli position 1, number 12, Italy, Mercedes, 442 points, 10 wins; fractional points survive
+- **Verify:** `dotnet test`
 
-### Slice 2: Client maps missing, empty, and failed responses
+### Slice 2: Client pages until every driver is loaded
 
-- **Delivers:** 404 or an empty `constructors_championship` array becomes an empty championship; network, 429, 500, and invalid JSON throw `ConstructorsChampionshipException` with a stable message
+- **Delivers:** All drivers appear even when the API returns multiple `limit`/`offset` pages. `total` is not treated as the field size.
 - **Blocked by:** Slice 1
-- **Files:** `src/F1Constructors.Core/ConstructorsChampionshipClient.cs`, tests
+- **Files:** `DriversChampionshipClient.cs`, tests
 - **Interface:** same `GetAsync`
-- **Check:** failing tests for 404, empty array, 500, 429, and invalid JSON
-- **Verify:** `dotnet test` passes
+- **Check:** stub returns two full pages then a short page; result contains every driver, requested with increasing offset
+- **Verify:** `dotnet test`
 
-### Slice 3: Standings page renders loading, table, empty, and error
+### Slice 3: Empty, missing, and failed responses plus gap to leader
 
-- **Delivers:** Opening the app shows a loading state, then the real table or a friendly empty/error message. Phone layout stacks or scrolls cleanly.
+- **Delivers:** 404 or empty list is empty; network/HTTP/invalid JSON throw; gap is leader points minus row points
 - **Blocked by:** Slice 2
-- **Files:** `src/F1Constructors.Web/*`
-- **Interface:** page consumes `IConstructorsChampionshipClient`; registers typed HttpClient with base address `https://f1api.dev/`
-- **Check:** `dotnet build` succeeds; running app shows real 2026 rows
-- **Verify:** browser screenshot of desktop and a narrow iPhone-width viewport
+- **Files:** client, `DriversChampionship`, tests
+- **Interface:** same `GetAsync`
+- **Check:** tests for 404, empty, 500, 429, invalid JSON, later-page failure, gap 0 for leader and 101 for 442 vs 341
+- **Verify:** `dotnet test`
+
+### Slice 4: Drivers page, nav, and README
+
+- **Delivers:** `/drivers` shows loading then the table or empty/error; nav switches pages; README documents the page
+- **Blocked by:** Slice 3
+- **Files:** `Drivers.razor`, `MainLayout.razor`, `Program.cs`, `app.css`, `README.md`
+- **Interface:** page consumes `IDriversChampionshipClient`
+- **Check:** `dotnet build`; browser shows real 2026 rows; `/drivers` refresh works
+- **Verify:** browser desktop and iPhone width; constructors `/` still shows constructors table
 
 ## Checkpoints
 

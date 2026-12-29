@@ -11,5 +11,9 @@ builder.Services.AddHttpClient<IConstructorsChampionshipClient, ConstructorsCham
 {
     client.BaseAddress = new Uri("https://f1api.dev/");
 });
+builder.Services.AddHttpClient<IDriversChampionshipClient, DriversChampionshipClient>(client =>
+{
+    client.BaseAddress = new Uri("https://f1api.dev/");
+});
 
 await builder.Build().RunAsync();
