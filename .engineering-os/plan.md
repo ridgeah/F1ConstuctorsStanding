@@ -81,5 +81,5 @@ The Cloud Agent harness uses one checkout, and `.engineering-os/state.md` is git
 - [x] Shape exit criteria met
 - [x] Each slice verified before the next
 - [x] Verify gates run after the last edit
-- [ ] Review: acceptance criteria, blast radius, and secret scan
-- [ ] Re-verify after any review fix, then integrate
+- [x] Review: acceptance criteria, blast radius, and secret scan
+- [x] Re-verify after any review fix, then integrate
