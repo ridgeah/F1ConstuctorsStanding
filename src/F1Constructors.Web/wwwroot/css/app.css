@@ -868,10 +868,12 @@ a { color: var(--text); }
     .podium-place p { font-size: 0.8rem; }
 }
 
-.session-graphs { margin: 0 0 1rem; }
-.session-graphs-head h2:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
-.session-graphs-toolbar { display: grid; gap: 0.75rem; margin-top: 1rem; }
-.session-race-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.session-graphs { margin: 0; }
+.session-graphs-inline { padding: 0.85rem 0.35rem 0.5rem; min-width: 0; }
+.session-graphs-inline-title { font-size: 1.45rem; margin: 0 0 0.75rem; }
+.session-graphs-row td { padding: 0.35rem 0.55rem 0.9rem; background: #0d1219; }
+.session-graphs-toolbar { display: grid; gap: 0.75rem; margin-top: 0; }
+.graph-link[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .session-select { display: grid; gap: 0.3rem; min-width: min(100%, 16rem); flex: 1; }
 .session-select span, .session-check { color: var(--muted); font-size: 0.92rem; }
 .session-select select {
@@ -938,6 +940,8 @@ a { color: var(--text); }
 @media (max-width: 767px) {
     .session-race-nav, .session-select, .session-select select { width: 100%; }
     .session-choice, .session-graphs .tab-row { width: 100%; }
+    .session-graphs-row td { padding-left: 0.35rem; padding-right: 0.35rem; }
+    .session-graphs-inline { width: 100%; }
 }
 
 @media (max-width: 360px) {
