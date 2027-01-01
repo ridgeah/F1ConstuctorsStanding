@@ -15,3 +15,6 @@ Default: commit this file so a later session can see a mistake that already happ
 | 2026-12-29 | f1api.dev `/api/current/next` is 404 after the last race, and `/api/2027` is 404 until the calendar is published | 1 | Default season stays on the completed year; home shows an off-season state |
 | 2026-12-29 | A clock override cannot show the in-season home hero after every round already has a winner | 1 | In-season hero checks need calendar data without winners for future rounds, or a fixture clock plus unfinished rounds |
 | 2026-12-29 | Podium cards that size to wrapped names can make P2 look taller than P1 | 1 | Podium uses equal name cards plus stepped gold/silver/bronze bases on a shared baseline |
+| 2027-01-01 | Wrapping a standings name and country in a flex identity row concatenates the country onto the name | 1 | Keep `.team-country` as a block under the name |
+| 2027-01-01 | Motion 15.1.0 `+esm` does not export stagger, hover or press | 1 | Pin the documented URL and implement the missing helpers locally |
+| 2027-01-01 | A longer footer plus loading-to-content swap pushed CLS above 0.1 | 1 | Give `main` a viewport min-height so the footer stays put |

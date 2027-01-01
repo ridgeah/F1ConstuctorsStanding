@@ -1,7 +1,13 @@
 @if (Kind == StatusKind.Loading)
 {
-    <div class="status-card" role="status" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
+    <div class="status-card" role="status" aria-live="polite" data-motion="fade">
+        <div class="start-lights loading-lights" aria-hidden="true">
+            <span class="start-light"></span>
+            <span class="start-light"></span>
+            <span class="start-light"></span>
+            <span class="start-light"></span>
+            <span class="start-light"></span>
+        </div>
         <p>@Message</p>
     </div>
 }

@@ -6,4 +6,6 @@ public sealed record TeamDriverRow(
     int? CarNumber,
     int? Position,
     decimal Points,
-    int Wins);
+    int Wins,
+    string? ImageUrl = null,
+    string? ShortName = null);

@@ -139,7 +139,7 @@ public sealed class F1Catalog : IF1Catalog
         try
         {
             return await _cache.GetOrCreateAsync(
-                $"drivers:{season}",
+                $"drivers:v2:{season}",
                 TtlFor(season),
                 ct => _drivers.GetAsync(season, ct),
                 cancellationToken);
@@ -173,7 +173,7 @@ public sealed class F1Catalog : IF1Catalog
         string driverId,
         CancellationToken cancellationToken = default) =>
         _cache.GetOrCreateAsync(
-            $"driver:{season}:{driverId}",
+            $"driver:v2:{season}:{driverId}",
             TtlFor(season),
             ct => _entities.GetDriverAsync(season, driverId, ct),
             cancellationToken);
@@ -183,7 +183,7 @@ public sealed class F1Catalog : IF1Catalog
         string teamId,
         CancellationToken cancellationToken = default) =>
         _cache.GetOrCreateAsync(
-            $"team:{season}:{teamId}",
+            $"team:v2:{season}:{teamId}",
             TtlFor(season),
             ct => _entities.GetTeamAsync(season, teamId, ct),
             cancellationToken);

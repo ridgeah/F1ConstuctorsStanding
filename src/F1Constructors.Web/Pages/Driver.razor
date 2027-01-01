@@ -2,6 +2,7 @@
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
 @inject IFavouritesStore Favourites
+@inject MotionService Motion
 
 <PageTitle>Gridline · @(_page?.DriverName ?? "Driver")</PageTitle>
 
@@ -23,17 +24,26 @@ else if (_status == LoadStatus.Empty)
 }
 else if (_page is not null)
 {
-    <section class="broadcast-hero @Display.TeamClass(_page.TeamId ?? "")">
-        <p class="eyebrow">@(_page.ShortName ?? "Driver") · @(_page.Nationality ?? "—")</p>
-        <h1>@_page.DriverName</h1>
-        <p class="lede">
-            No. @(_page.CarNumber?.ToString() ?? "—")
-            @if (!string.IsNullOrWhiteSpace(_page.TeamId))
+    <section class="broadcast-hero profile-hero @Display.TeamClass(_page.TeamId ?? "")" data-motion="pit-board">
+        <div class="hero-copy">
+            <p class="eyebrow">@(_page.ShortName ?? "Driver") · @(_page.Nationality ?? "—")</p>
+            <h1>@_page.DriverName</h1>
+            <p class="lede">
+                No. @(_page.CarNumber?.ToString() ?? "—")
+                @if (!string.IsNullOrWhiteSpace(_page.TeamId))
+                {
+                    <span> · <a href="@Season.WithSeason($"/team/{_page.TeamId}")">@_page.TeamName</a></span>
+                }
+            </p>
+            <FavouriteButton Active="_favourite" Label="@_page.DriverName" OnToggle="ToggleAsync" />
+        </div>
+        <div class="profile-media">
+            @if (_page.CarNumber is not null)
             {
-                <span> · <a href="@Season.WithSeason($"/team/{_page.TeamId}")">@_page.TeamName</a></span>
+                <span class="car-number" aria-hidden="true">@_page.CarNumber</span>
             }
-        </p>
-        <FavouriteButton Active="_favourite" Label="@_page.DriverName" OnToggle="ToggleAsync" />
+            <DriverAvatar DriverId="@_page.DriverId" Name="@_page.DriverName" TeamId="@(_page.TeamId ?? "")" Season="_season" Size="144" KnownImageUrl="@_page.ImageUrl" ShortName="@_page.ShortName" Eager="true" />
+        </div>
     </section>
     <StaleBanner Visible="_stale" />
     @if (_page.Results.Count == 0)
@@ -42,7 +52,7 @@ else if (_page is not null)
     }
     else
     {
-        <div class="table-wrap">
+        <div class="table-wrap" data-motion="reveal">
             <table class="standings">
                 <thead>
                     <tr>
@@ -81,10 +91,19 @@ else if (_page is not null)
     private DriverPage? _page;
     private bool _stale;
     private bool _favourite;
+    private int _season;
     private string _error = "The driver profile could not be loaded.";
     private int _loadId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_page is not null && _status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"driver|{DriverId}|{_season}|ready");
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -95,7 +114,8 @@ else if (_page is not null)
             await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
             var favourites = await Favourites.GetAsync();
             _favourite = favourites.IsDriverFavourite(DriverId);
-            var result = await Catalog.GetDriverAsync(Season.SelectedSeason ?? Season.DefaultSeason, DriverId);
+            _season = Season.SelectedSeason ?? Season.DefaultSeason;
+            var result = await Catalog.GetDriverAsync(_season, DriverId);
             if (loadId != _loadId) return;
             _page = result.Value;
             _stale = result.IsStale;

@@ -2,7 +2,7 @@
   "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/((?!_framework/|css/|js/|icon-192\\.png|favicon\\.png).*)",
+      "source": "/((?!_framework/|css/|js/|images/|icon-192\\.png|favicon\\.png).*)",
       "destination": "/index.html"
     }
   ],

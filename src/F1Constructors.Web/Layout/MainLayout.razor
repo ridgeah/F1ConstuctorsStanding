@@ -2,7 +2,9 @@
 @inject SeasonContext Season
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@implements IDisposable
+@inject MotionService Motion
+@inject MediaService Media
+@implements IAsyncDisposable
 
 <a class="skip-link" href="@SkipHref" @onclick="FocusMainAsync" @onclick:preventDefault="true">Skip to content</a>
 
@@ -31,14 +33,39 @@
     <NavLink href="@Season.WithSeason("/constructors")">Constructors</NavLink>
     <NavLink href="@Season.WithSeason("/drivers")">Drivers</NavLink>
     <NavLink href="@Season.WithSeason("/favourites")">Favourites</NavLink>
+    <span class="nav-indicator" aria-hidden="true"></span>
 </nav>
 
 <main id="main" tabindex="-1">
-    @Body
+    <div class="page-enter">
+        @Body
+    </div>
 </main>
 
 <footer class="site-footer">
-    <p>Gridline is an unofficial fan project. It is not associated with Formula 1, the FIA, or any team. Data comes from the public f1api.dev service.</p>
+    <p>Gridline is an unofficial, non-commercial fan project. It is not associated with Formula 1, the FIA, or any team. Formula 1, team names and logos are trademarks of their respective owners. Driver images and team logos remain the property of their respective owners. Data comes from the public f1api.dev service@(_remoteImages ? " and, for driver headshots, OpenF1" : "").</p>
+    @if (_credits.Count > 0)
+    {
+        <details class="footer-credits">
+            <summary>Image credits</summary>
+            <ul>
+                @foreach (var credit in _credits)
+                {
+                    <li>
+                        @credit.Credit
+                        @if (!string.IsNullOrWhiteSpace(credit.SourceUrl))
+                        {
+                            <span> · <a href="@credit.SourceUrl">Source</a></span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(credit.Licence))
+                        {
+                            <span> · @credit.Licence</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </details>
+    }
 </footer>
 
 <nav class="tab-bar" aria-label="Primary">
@@ -62,6 +89,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.2 4.6 5 .7-3.6 3.5.9 5.1L12 15.8 7.5 18l.9-5.1L4.8 9.3l5-.7z"/></svg>
         Saved
     </NavLink>
+    <span class="nav-indicator" aria-hidden="true"></span>
 </nav>
 
 @code {
@@ -132,11 +160,52 @@
     private void OnSeasonContextChanged() => InvokeAsync(StateHasChanged);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
-        InvokeAsync(StateHasChanged);
+        InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await SyncMotionAsync();
+        });
 
-    public void Dispose()
+    private bool _remoteImages = true;
+    private IReadOnlyList<ManifestCredit> _credits = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Motion.EnsureStartedAsync();
+            try
+            {
+                var manifest = await Media.GetManifestAsync();
+                _remoteImages = manifest.RemoteDriverImages;
+                _credits = manifest.Credits();
+                StateHasChanged();
+            }
+            catch (Exception)
+            {
+                _remoteImages = false;
+            }
+        }
+
+        await SyncMotionAsync();
+    }
+
+    private async Task SyncMotionAsync()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (uri.Fragment == "#main")
+        {
+            return;
+        }
+
+        var season = Season.SelectedSeason ?? Season.DefaultSeason;
+        await Motion.SyncAsync($"{uri.AbsolutePath}|{season}|layout");
+    }
+
+    public async ValueTask DisposeAsync()
     {
         Season.Changed -= OnSeasonContextChanged;
         Nav.LocationChanged -= OnLocationChanged;
+        await Motion.DisposeAsync();
     }
 }

@@ -2,6 +2,7 @@
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
 @inject IClock Clock
+@inject MotionService Motion
 @implements IDisposable
 
 <PageTitle>Gridline · Home</PageTitle>
@@ -27,58 +28,85 @@ else if (_home is not null)
     <StaleBanner Visible="_stale" />
     @if (_home.NextRace is not null)
     {
-        <section class="broadcast-hero">
-            <p class="eyebrow">Next race · Season @(_home.NextRaceSeason ?? _home.SelectedSeason)</p>
-            <h1>@_home.NextRace.RaceName</h1>
-            <p class="lede">@_home.NextRace.CircuitName · @_home.NextRace.City, @_home.NextRace.Country</p>
-            @if (_countdown.Started)
-            {
-                <p class="lede" aria-live="polite">The race has started.</p>
-            }
-            else
-            {
-                <div class="countdown" aria-live="polite" aria-label="@Display.Countdown(_home.NextRace.RaceStartUtc ?? Clock.UtcNow, Clock.UtcNow)">
-                    <span><strong>@_countdown.Days</strong><small>Days</small></span>
-                    <span><strong>@_countdown.Hours.ToString("00")</strong><small>Hours</small></span>
-                    <span><strong>@_countdown.Minutes.ToString("00")</strong><small>Mins</small></span>
-                    <span><strong>@_countdown.Seconds.ToString("00")</strong><small>Secs</small></span>
+        <section class="broadcast-hero" data-motion="lights-out">
+            <div class="hero-copy">
+                <div class="start-lights" aria-hidden="true">
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
                 </div>
-            }
-            <p class="muted">@Display.LocalTime(_home.NextRace.RaceStartUtc, _home.NextRace.RaceDate)</p>
-            <p><a class="text-link" href="@($"/races/{_home.NextRaceSeason ?? _home.SelectedSeason}/{_home.NextRace.Round}?season={_home.NextRaceSeason ?? _home.SelectedSeason}")">Weekend details</a></p>
+                <p class="eyebrow">Next race · Season @(_home.NextRaceSeason ?? _home.SelectedSeason)</p>
+                <h1>@_home.NextRace.RaceName</h1>
+                <p class="lede">@_home.NextRace.CircuitName · @_home.NextRace.City, @_home.NextRace.Country</p>
+                @if (_countdown.Started)
+                {
+                    <p class="lede" aria-live="polite">The race has started.</p>
+                }
+                else
+                {
+                    <div class="countdown" aria-live="polite" aria-label="@Display.Countdown(_home.NextRace.RaceStartUtc ?? Clock.UtcNow, Clock.UtcNow)">
+                        <span><strong>@_countdown.Days</strong><small>Days</small></span>
+                        <span><strong>@_countdown.Hours.ToString("00")</strong><small>Hours</small></span>
+                        <span><strong>@_countdown.Minutes.ToString("00")</strong><small>Mins</small></span>
+                        <span><strong>@_countdown.Seconds.ToString("00")</strong><small>Secs</small></span>
+                    </div>
+                }
+                <p class="muted">@Display.LocalTime(_home.NextRace.RaceStartUtc, _home.NextRace.RaceDate)</p>
+                <p><a class="text-link" href="@($"/races/{_home.NextRaceSeason ?? _home.SelectedSeason}/{_home.NextRace.Round}?season={_home.NextRaceSeason ?? _home.SelectedSeason}")">Weekend details</a></p>
+            </div>
         </section>
     }
     else
     {
-        <section class="broadcast-hero">
-            <p class="eyebrow">Season @_home.ChampionshipSeason · Champions</p>
-            <h1>@(_home.IsOffSeason ? "Season complete" : "No upcoming race")</h1>
-            <p class="lede">The title fight is settled. Open a champion for the full season.</p>
-            <div class="champ-grid">
-                @if (_home.TopDrivers.Count > 0)
-                {
-                    var driver = _home.TopDrivers[0];
-                    <article class="champion-card @Display.TeamClass(driver.TeamId)">
-                        <span class="place">Drivers' champion</span>
-                        <h2><a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a></h2>
-                        <p class="muted">@driver.TeamName · @Display.Points(driver.Points) pts</p>
-                    </article>
-                }
-                @if (_home.TopConstructors.Count > 0)
-                {
-                    var team = _home.TopConstructors[0];
-                    <article class="champion-card @Display.TeamClass(team.TeamId)">
-                        <span class="place">Constructors' champion</span>
-                        <h2><a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a></h2>
-                        <p class="muted">@Display.Points(team.Points) pts · @team.Wins wins</p>
-                    </article>
-                }
+        <section class="broadcast-hero" data-motion="lights-out">
+            <div class="hero-copy">
+                <div class="start-lights" aria-hidden="true">
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                    <span class="start-light"></span>
+                </div>
+                <p class="eyebrow">Season @_home.ChampionshipSeason · Champions</p>
+                <h1>@(_home.IsOffSeason ? "Season complete" : "No upcoming race")</h1>
+                <p class="lede">The title fight is settled. Open a champion for the full season.</p>
+                <div class="champ-grid">
+                    @if (_home.TopDrivers.Count > 0)
+                    {
+                        var driver = _home.TopDrivers[0];
+                        <article class="champion-card @Display.TeamClass(driver.TeamId)" data-motion="pit-board" data-motion-lift>
+                            <span class="lift-layer" aria-hidden="true"></span>
+                            <span class="place">Drivers' champion</span>
+                            <div class="identity">
+                                <DriverAvatar DriverId="@driver.DriverId" Name="@driver.DriverName" TeamId="@driver.TeamId" Season="_home.ChampionshipSeason" Size="48" KnownImageUrl="@driver.ImageUrl" ShortName="@driver.ShortName" />
+                                <h2><a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a></h2>
+                            </div>
+                            <p class="muted">@driver.TeamName · <CountUp Value="driver.Points" /> pts</p>
+                        </article>
+                    }
+                    @if (_home.TopConstructors.Count > 0)
+                    {
+                        var team = _home.TopConstructors[0];
+                        <article class="champion-card @Display.TeamClass(team.TeamId)" data-motion="pit-board" data-motion-lift>
+                            <span class="lift-layer" aria-hidden="true"></span>
+                            <span class="place">Constructors' champion</span>
+                            <div class="identity">
+                                <TeamLogo TeamId="@team.TeamId" Name="@team.TeamName" Season="_home.ChampionshipSeason" Size="48" />
+                                <h2><a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a></h2>
+                            </div>
+                            <p class="muted"><CountUp Value="team.Points" /> pts · @team.Wins wins</p>
+                        </article>
+                    }
+                </div>
+                <div class="chequer-strip" aria-hidden="true"></div>
             </div>
         </section>
     }
 
     <div class="home-grid">
-        <article class="panel panel-feature">
+        <article class="panel panel-feature" data-motion="pit-board">
             <p class="eyebrow">Latest result</p>
             @if (_home.LatestResult is null)
             {
@@ -88,35 +116,51 @@ else if (_home is not null)
             else
             {
                 <h2>@_home.LatestResult.RaceName</h2>
-                <p>Winner: @_home.LatestResult.WinnerName</p>
+                <p class="identity">
+                    @if (!string.IsNullOrWhiteSpace(_home.LatestResult.WinnerDriverId))
+                    {
+                        <DriverAvatar DriverId="@_home.LatestResult.WinnerDriverId" Name="@(_home.LatestResult.WinnerName ?? "")" TeamId="@(_home.LatestResult.WinnerTeamId ?? "")" Season="@(_home.LatestResultSeason ?? _home.ChampionshipSeason)" Size="32" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_home.LatestResult.WinnerTeamId))
+                    {
+                        <TeamLogo TeamId="@_home.LatestResult.WinnerTeamId" Name="@(_home.LatestResult.WinnerTeamId)" Season="@(_home.LatestResultSeason ?? _home.ChampionshipSeason)" Size="32" />
+                    }
+                    <span>Winner: @_home.LatestResult.WinnerName</span>
+                </p>
                 <a class="text-link" href="@($"/races/{_home.LatestResultSeason ?? _home.ChampionshipSeason}/{_home.LatestResult.Round}?season={_home.LatestResultSeason ?? _home.ChampionshipSeason}")">Full classification</a>
             }
         </article>
-        <article class="panel">
+        <article class="panel" data-motion="reveal">
             <p class="eyebrow">Drivers · @_home.ChampionshipSeason</p>
             @if (_home.ChampionshipsFromPreviousSeason)
             {
                 <p class="muted">Showing the previous season until this year has standings.</p>
             }
-            <ol class="mini-standings">
+            <ol class="mini-standings" data-motion="rows">
                 @foreach (var row in _home.TopDrivers)
                 {
                     <li class="@Display.TeamClass(row.TeamId)">
-                        <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.Position · @row.DriverName</a>
-                        <span>@Display.Points(row.Points) pts</span>
+                        <span class="identity">
+                            <DriverAvatar DriverId="@row.DriverId" Name="@row.DriverName" TeamId="@row.TeamId" Season="_home.ChampionshipSeason" Size="32" KnownImageUrl="@row.ImageUrl" ShortName="@row.ShortName" />
+                            <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.Position · @row.DriverName</a>
+                        </span>
+                        <span><CountUp Value="row.Points" /> pts</span>
                     </li>
                 }
             </ol>
             <a class="text-link" href="@Season.WithSeason("/drivers")">Full drivers' table</a>
         </article>
-        <article class="panel">
+        <article class="panel" data-motion="reveal">
             <p class="eyebrow">Constructors · @_home.ChampionshipSeason</p>
-            <ol class="mini-standings">
+            <ol class="mini-standings" data-motion="rows">
                 @foreach (var row in _home.TopConstructors)
                 {
                     <li class="@Display.TeamClass(row.TeamId)">
-                        <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.Position · @row.TeamName</a>
-                        <span>@Display.Points(row.Points) pts</span>
+                        <span class="identity">
+                            <TeamLogo TeamId="@row.TeamId" Name="@row.TeamName" Season="_home.ChampionshipSeason" Size="32" />
+                            <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.Position · @row.TeamName</a>
+                        </span>
+                        <span><CountUp Value="row.Points" /> pts</span>
                     </li>
                 }
             </ol>
@@ -138,6 +182,14 @@ else if (_home is not null)
     private int _loadId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_status == LoadStatus.Ready && _home is not null)
+        {
+            await Motion.SyncAsync($"home|{_home.SelectedSeason}|{_home.ChampionshipSeason}|ready");
+        }
+    }
 
     private async Task LoadAsync()
     {

@@ -2,6 +2,7 @@
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
 @inject IFavouritesStore Favourites
+@inject MotionService Motion
 
 <PageTitle>Gridline · Constructors</PageTitle>
 
@@ -11,7 +12,7 @@
     <p class="lede">Standings ordered by championship position. Open a team for season details.</p>
 </section>
 
-@if (_status == LoadStatus.Loading)
+@if (_status == LoadStatus.Loading && _championship is null)
 {
     <StatusPanel Kind="StatusPanel.StatusKind.Loading" Message="Loading constructors' standings…" />
 }
@@ -26,8 +27,9 @@ else if (_status == LoadStatus.Empty)
 else if (_championship is not null)
 {
     <StaleBanner Visible="_stale" />
-    <div class="table-wrap">
-        <table class="standings">
+    <p class="visually-hidden" role="status" aria-live="polite">@(_busy ? "Updating constructors' standings." : "")</p>
+    <div class="table-wrap" aria-busy="@(_busy ? "true" : "false")">
+        <table class="standings" data-motion="rows" data-motion-list="constructors">
             <caption class="visually-hidden">Constructors championship standings</caption>
             <thead>
                 <tr>
@@ -41,16 +43,21 @@ else if (_championship is not null)
             <tbody>
                 @foreach (var row in _championship.Standings)
                 {
-                    <tr class="@Display.TeamClass(row.TeamId)">
+                    <tr @key="row.TeamId" class="@Display.TeamClass(row.TeamId)" data-motion-key="@row.TeamId">
                         <td class="pos">@row.Position</td>
                         <td class="team">
-                            <a class="team-name" href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
-                            @if (!string.IsNullOrWhiteSpace(row.Country))
-                            {
-                                <span class="team-country">@row.Country</span>
-                            }
+                            <span class="identity">
+                                <TeamLogo TeamId="@row.TeamId" Name="@row.TeamName" Season="_season" Size="32" />
+                                <span>
+                                    <a class="team-name" href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
+                                    @if (!string.IsNullOrWhiteSpace(row.Country))
+                                    {
+                                        <span class="team-country">@row.Country</span>
+                                    }
+                                </span>
+                            </span>
                         </td>
-                        <td class="num points">@Display.Points(row.Points)</td>
+                        <td class="num points"><CountUp Value="row.Points" From="PreviousPoints(row.TeamId)" /></td>
                         <td class="num">@row.Wins</td>
                         <td>
                             <FavouriteButton Active="_favourites.IsTeamFavourite(row.TeamId)" Label="@row.TeamName" OnToggle="() => ToggleTeam(row.TeamId)" />
@@ -70,33 +77,80 @@ else if (_championship is not null)
     private ConstructorsChampionship? _championship;
     private FavouritesSnapshot _favourites = FavouritesSnapshot.Empty;
     private bool _stale;
+    private bool _busy;
+    private bool _playFlip;
+    private int _season;
     private string _error = "The constructors championship could not be loaded. Please try again.";
     private int _loadId;
+    private readonly Dictionary<string, decimal> _previousPoints = new(StringComparer.Ordinal);
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_championship is not null && _status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"constructors|{_season}|ready|{_championship.Standings.Count}");
+            if (_playFlip)
+            {
+                _playFlip = false;
+                await Motion.PlayFlipAsync("constructors");
+            }
+        }
+    }
 
     private async Task LoadAsync()
     {
         var loadId = ++_loadId;
-        _status = LoadStatus.Loading;
+        var keepTable = _championship is not null && _status == LoadStatus.Ready;
+        if (keepTable)
+        {
+            await Motion.CaptureFlipAsync("constructors");
+            foreach (var row in _championship!.Standings)
+            {
+                _previousPoints[row.TeamId] = row.Points;
+            }
+            _busy = true;
+        }
+        else
+        {
+            _status = LoadStatus.Loading;
+        }
+
         try
         {
             await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
             _favourites = await Favourites.GetAsync();
-            var result = await Catalog.GetConstructorsChampionshipAsync(Season.SelectedSeason ?? Season.DefaultSeason);
+            var season = Season.SelectedSeason ?? Season.DefaultSeason;
+            var result = await Catalog.GetConstructorsChampionshipAsync(season);
             if (loadId != _loadId) return;
+            _season = season;
             _championship = result.Value;
             _stale = result.IsStale;
+            _busy = false;
             _status = result.Value.IsEmpty ? LoadStatus.Empty : LoadStatus.Ready;
+            _playFlip = keepTable && _status == LoadStatus.Ready;
+            if (_status != LoadStatus.Ready)
+            {
+                _championship = result.Value.IsEmpty ? null : _championship;
+                if (_status == LoadStatus.Empty)
+                {
+                    _championship = null;
+                }
+            }
         }
         catch (Exception ex)
         {
             if (loadId != _loadId) return;
             _championship = null;
+            _busy = false;
             _error = ex is F1ApiException api ? api.Message : "The constructors championship could not be loaded. Please try again.";
             _status = LoadStatus.Error;
         }
     }
+
+    private decimal? PreviousPoints(string teamId) =>
+        _previousPoints.TryGetValue(teamId, out var points) ? points : 0;
 
     private async Task ToggleTeam(string teamId)
     {

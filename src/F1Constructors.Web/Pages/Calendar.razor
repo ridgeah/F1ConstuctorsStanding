@@ -2,6 +2,7 @@
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
 @inject IClock Clock
+@inject MotionService Motion
 
 <PageTitle>Gridline · Calendar</PageTitle>
 
@@ -29,7 +30,7 @@ else if (_calendar is not null)
     <ol class="calendar-list">
         @foreach (var round in _calendar.Rounds)
         {
-            <li class="calendar-row" @key="round.Round">
+            <li class="calendar-row" @key="round.Round" data-motion="reveal">
                 <div class="calendar-main">
                     <span class="round-no">@round.Round.ToString("00")</span>
                     <div class="calendar-copy">
@@ -94,6 +95,14 @@ else if (_calendar is not null)
     private int _loadId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_calendar is not null && _status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"calendar|{_calendar.Season}|ready|{_calendar.Rounds.Count}");
+        }
+    }
 
     private async Task LoadAsync()
     {

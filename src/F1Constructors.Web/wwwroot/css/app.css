@@ -23,6 +23,18 @@
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --team: #8b95a7;
+    --motion-fast: 160ms;
+    --motion-base: 240ms;
+    --motion-large: 420ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-enter {
+    min-width: 0;
+}
+
+main#main {
+    min-height: 100vh;
 }
 
 * { box-sizing: border-box; }
@@ -151,6 +163,25 @@ body {
     background: var(--accent-soft);
 }
 
+.site-nav { position: relative; }
+
+.site-nav a, .tab-bar a { position: relative; }
+
+.site-nav a.active::after, .tab-bar a.active::after {
+    content: "";
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    bottom: 0.28rem;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    transform: scaleX(1);
+    opacity: 1;
+}
+
+.nav-indicator { display: none; }
+
 .tab-bar {
     position: fixed;
     left: 0;
@@ -213,6 +244,10 @@ body {
     position: relative;
     overflow: hidden;
     min-height: 14rem;
+    background:
+        linear-gradient(160deg, #1a2230, var(--bg-hero)),
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 7px),
+        repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 8px);
 }
 
 .broadcast-hero::before {
@@ -221,7 +256,178 @@ body {
     inset: 0 auto 0 0;
     width: 6px;
     background: var(--team, var(--accent));
+    z-index: 1;
 }
+
+.broadcast-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 7.5rem;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(-28deg, transparent 0 10px, rgba(255, 77, 77, 0.28) 10px 12px, transparent 12px 22px, rgba(244, 247, 251, 0.16) 22px 23px),
+        linear-gradient(90deg, transparent, rgba(7, 9, 13, 0.08));
+    clip-path: polygon(28% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.broadcast-hero > * { position: relative; z-index: 1; }
+
+.hero-copy { position: relative; z-index: 1; }
+
+.profile-hero {
+    display: grid;
+    gap: 1rem;
+    align-items: center;
+}
+
+.profile-media {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 9rem;
+}
+
+.car-number {
+    position: absolute;
+    right: 0.2rem;
+    font-family: "Bebas Neue", sans-serif;
+    font-size: clamp(4.5rem, 18vw, 7.5rem);
+    line-height: 0.8;
+    color: rgba(244, 247, 251, 0.12);
+    pointer-events: none;
+}
+
+@media (min-width: 768px) {
+    .profile-hero { grid-template-columns: 1.4fr auto; }
+}
+
+.speed-lines { display: none; }
+
+.start-lights {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0 0 0.7rem;
+}
+
+.start-light {
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+    background: #3a1010;
+    box-shadow: inset 0 0 0 1px rgba(255, 77, 77, 0.35);
+}
+
+.start-light.is-on {
+    background: #ff4d4d;
+    box-shadow: 0 0 10px rgba(255, 77, 77, 0.55);
+}
+
+.champ-grid .place,
+.eyebrow-slant {
+    display: inline-block;
+    transform: skewX(-8deg);
+}
+
+.broadcast-hero:has(.champ-grid)::after {
+    box-shadow: inset 0 -8px 0 rgba(244, 247, 251, 0.08);
+}
+
+.chequer-strip {
+    height: 8px;
+    margin-top: 0.85rem;
+    opacity: 0.35;
+    background:
+        repeating-conic-gradient(#f4f7fb 0 25%, #07090d 0 50%) 0 0 / 8px 8px;
+}
+
+.media-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    overflow: hidden;
+    background: #0b1017;
+    color: var(--text);
+    border: 2px solid var(--team, #8b95a7);
+    font-family: "Bebas Neue", sans-serif;
+    letter-spacing: 0.06em;
+}
+
+.media-slot img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.driver-avatar {
+    border-radius: 0.55rem 0.2rem 0.55rem 0.2rem;
+}
+
+.driver-avatar img {
+    object-fit: cover;
+    object-position: center 25%;
+}
+
+.team-logo {
+    border-radius: 0.45rem;
+    background: #e8edf4;
+    color: #12161e;
+}
+
+.team-logo img {
+    object-fit: contain;
+    background: #e8edf4;
+}
+
+.team-logo.logo-dark,
+.team-logo.logo-dark img {
+    background: #0b1017;
+    color: var(--text);
+}
+
+.team-badge {
+    position: relative;
+    background: #0b1017;
+    color: var(--text);
+}
+
+.team-badge::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: var(--team, #8b95a7);
+}
+
+.media-32 { width: 32px; height: 32px; font-size: 0.78rem; }
+.media-40 { width: 40px; height: 40px; font-size: 0.9rem; }
+.media-48 { width: 48px; height: 48px; font-size: 1rem; }
+.media-96 { width: 96px; height: 96px; font-size: 1.6rem; }
+.media-144 { width: 144px; height: 144px; font-size: 2.2rem; }
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.lift-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: inset 0 0 0 2px var(--team, var(--accent));
+}
+
+.standings tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+.count-up { font-variant-numeric: tabular-nums; display: inline-block; min-width: 2.4ch; }
 
 .eyebrow {
     margin: 0 0 0.35rem;
@@ -428,7 +634,30 @@ h3 { font-size: 1.35rem; }
     border-top: 4px solid var(--team, var(--line));
     border-radius: 14px 14px 0 0;
     padding: 0.75rem 0.55rem 0.7rem;
-    height: 8.8rem;
+    height: 12.2rem;
+}
+
+.podium-media {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.35rem;
+}
+
+.podium-chequer { margin-top: 0.35rem; }
+
+.loading-lights { justify-content: center; margin: 0 auto 0.9rem; }
+
+.loading-lights .start-light { animation: light-pulse 1s ease-in-out infinite; }
+.loading-lights .start-light:nth-child(2) { animation-delay: 0.12s; }
+.loading-lights .start-light:nth-child(3) { animation-delay: 0.24s; }
+.loading-lights .start-light:nth-child(4) { animation-delay: 0.36s; }
+.loading-lights .start-light:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes light-pulse {
+    0%, 100% { background: #3a1010; }
+    50% { background: #ff4d4d; }
 }
 
 .podium-step {
@@ -519,6 +748,8 @@ a { color: var(--text); }
 .team { display: flex; flex-direction: column; gap: 0.15rem; }
 .team-name { font-weight: 600; }
 .team-country, .driver-meta { color: var(--muted); font-size: 0.92rem; }
+.team-country { display: block; }
+.team .identity > span { display: flex; flex-direction: column; min-width: 0; }
 .driver-meta { display: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .points { font-weight: 700; }
@@ -572,7 +803,7 @@ a { color: var(--text); }
 .team-simtek { --team: #7c3aed; }
 .team-pacific { --team: #0ea5e9; }
 
-.site-footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.92rem; }
+.site-footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.92rem; min-height: 5.5rem; }
 
 .visually-hidden {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -594,7 +825,14 @@ a { color: var(--text); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+@media (prefers-reduced-motion: no-preference) {
+    .site-nav a.active::after, .tab-bar a.active::after {
+        transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .loading-lights .start-light { animation: none; background: #ff4d4d; }
     *, *::before, *::after {
         animation: none !important;
         transition: none !important;
@@ -625,7 +863,7 @@ a { color: var(--text); }
     .standings-results .driver-meta,
     .standings-qualy .driver-meta { display: block; margin-top: 0.15rem; }
     .podium { gap: 0.35rem; }
-    .podium-copy { padding: 0.65rem 0.35rem; height: 9.4rem; }
+    .podium-copy { padding: 0.65rem 0.35rem; height: 12.8rem; }
     .podium-place a { font-size: 0.92rem; }
     .podium-place p { font-size: 0.8rem; }
 }
@@ -634,6 +872,6 @@ a { color: var(--text); }
     .brand strong { font-size: 1.55rem; letter-spacing: 0.08em; }
     .season-picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .site-header { gap: 0.4rem; }
-    .podium-copy { height: 10.4rem; }
+    .podium-copy { height: 13.6rem; }
     .podium-copy a, .podium-copy p { -webkit-line-clamp: 3; }
 }

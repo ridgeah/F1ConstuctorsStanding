@@ -61,7 +61,8 @@ public sealed class EntityClient : IEntityClient
             driver.ShortName,
             seasonPayload?.Team?.TeamId,
             seasonPayload?.Team?.TeamName,
-            results);
+            results,
+            string.IsNullOrWhiteSpace(driver.Image) ? null : driver.Image);
     }
 
     public async Task<TeamPage> GetTeamAsync(
@@ -88,7 +89,9 @@ public sealed class EntityClient : IEntityClient
                 row.Driver.Number,
                 row.Driver.Position,
                 row.Driver.Points,
-                row.Driver.Wins))
+                row.Driver.Wins,
+                string.IsNullOrWhiteSpace(row.Driver.Image) ? null : row.Driver.Image,
+                string.IsNullOrWhiteSpace(row.Driver.ShortName) ? null : row.Driver.ShortName))
             .OrderBy(row => row.Position ?? int.MaxValue)
             .ToList();
 
@@ -212,6 +215,7 @@ public sealed class EntityClient : IEntityClient
         public string? Birthday { get; set; }
         public int? Number { get; set; }
         public string? ShortName { get; set; }
+        public string? Image { get; set; }
         public int? Position { get; set; }
         public decimal Points { get; set; }
         public int Wins { get; set; }

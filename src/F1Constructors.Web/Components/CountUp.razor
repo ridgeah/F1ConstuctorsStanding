@@ -1,0 +1,19 @@
+<span class="count-up" style="@($"min-width:{FinalText.Length}ch")">
+    <span class="visually-hidden">@FinalText</span>
+    <span aria-hidden="true"
+          data-count="@Numeric"
+          data-count-from="@FromNumeric"
+          data-count-final="@FinalText"
+          data-count-decimals="@Decimals">@FinalText</span>
+</span>
+
+@code {
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public decimal? From { get; set; }
+    [Parameter] public string? Format { get; set; }
+
+    private string FinalText => Format ?? Display.Points(Value);
+    private string Numeric => Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string FromNumeric => (From ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private int Decimals => Value % 1 == 0 && (From ?? 0) % 1 == 0 ? 0 : 1;
+}

@@ -2,6 +2,7 @@
 @inject IFavouritesStore FavouritesStore
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
+@inject MotionService Motion
 
 <PageTitle>Gridline · Favourites</PageTitle>
 
@@ -28,18 +29,21 @@ else
     <StaleBanner Visible="_stale" />
     <div class="home-grid">
         <article class="panel">
-            <h2>Drivers</h2>
+            <h2 id="fav-drivers-heading" tabindex="-1">Drivers</h2>
             @if (_drivers.Count == 0)
             {
                 <p class="muted">None starred yet.</p>
             }
             else
             {
-                <ul class="fav-list">
+                <ul class="fav-list" data-motion="rows" data-motion-list="fav-drivers">
                     @foreach (var driver in _drivers)
                     {
-                        <li class="@Display.TeamClass(driver.TeamId)">
-                            <a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a>
+                        <li @key="driver.DriverId" class="@Display.TeamClass(driver.TeamId)" data-motion-key="@driver.DriverId" data-fav-item="@driver.DriverId">
+                            <span class="identity">
+                                <DriverAvatar DriverId="@driver.DriverId" Name="@driver.DriverName" TeamId="@driver.TeamId" Season="_season" Size="32" KnownImageUrl="@driver.ImageUrl" ShortName="@driver.ShortName" />
+                                <a href="@Season.WithSeason($"/driver/{driver.DriverId}")">@driver.DriverName</a>
+                            </span>
                             <FavouriteButton Active="true" Label="@driver.DriverName" OnToggle="() => RemoveDriver(driver.DriverId)" />
                         </li>
                     }
@@ -47,18 +51,21 @@ else
             }
         </article>
         <article class="panel">
-            <h2>Teams</h2>
+            <h2 id="fav-teams-heading" tabindex="-1">Teams</h2>
             @if (_teams.Count == 0)
             {
                 <p class="muted">None starred yet.</p>
             }
             else
             {
-                <ul class="fav-list">
+                <ul class="fav-list" data-motion="rows" data-motion-list="fav-teams">
                     @foreach (var team in _teams)
                     {
-                        <li class="@Display.TeamClass(team.TeamId)">
-                            <a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a>
+                        <li @key="team.TeamId" class="@Display.TeamClass(team.TeamId)" data-motion-key="@team.TeamId" data-fav-item="@team.TeamId">
+                            <span class="identity">
+                                <TeamLogo TeamId="@team.TeamId" Name="@team.TeamName" Season="_season" Size="32" />
+                                <a href="@Season.WithSeason($"/team/{team.TeamId}")">@team.TeamName</a>
+                            </span>
                             <FavouriteButton Active="true" Label="@team.TeamName" OnToggle="() => RemoveTeam(team.TeamId)" />
                         </li>
                     }
@@ -76,8 +83,24 @@ else
     private List<ConstructorStanding> _teams = [];
     private string _error = "Favourites could not be loaded.";
     private bool _stale;
+    private int _season;
+    private string? _focusAfterRemove;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"favourites|{_season}|{_drivers.Count}|{_teams.Count}");
+            if (_focusAfterRemove is not null)
+            {
+                var target = _focusAfterRemove;
+                _focusAfterRemove = null;
+                await Motion.FocusSelectorAsync(target);
+            }
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -86,9 +109,9 @@ else
         {
             await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
             var snapshot = await FavouritesStore.GetAsync();
-            var season = Season.SelectedSeason ?? Season.DefaultSeason;
-            var drivers = await Catalog.GetDriversChampionshipAsync(season);
-            var teams = await Catalog.GetConstructorsChampionshipAsync(season);
+            _season = Season.SelectedSeason ?? Season.DefaultSeason;
+            var drivers = await Catalog.GetDriversChampionshipAsync(_season);
+            var teams = await Catalog.GetConstructorsChampionshipAsync(_season);
             _stale = drivers.IsStale || teams.IsStale;
             _drivers = drivers.Value.Standings.Where(row => snapshot.IsDriverFavourite(row.DriverId)).ToList();
             _teams = teams.Value.Standings.Where(row => snapshot.IsTeamFavourite(row.TeamId)).ToList();
@@ -113,14 +136,36 @@ else
 
     private async Task RemoveDriver(string driverId)
     {
+        var index = _drivers.FindIndex(row => row.DriverId == driverId);
+        await Motion.CaptureFlipAsync("fav-drivers");
+        await Motion.PlayExitAsync($"[data-fav-item='{driverId}']");
         await FavouritesStore.ToggleDriverAsync(driverId);
-        await LoadAsync();
+        _drivers.RemoveAll(row => row.DriverId == driverId);
+        _focusAfterRemove = NextFocus(_drivers.Select(row => row.DriverId), index, "#fav-drivers-heading");
+        await Motion.PlayFlipAsync("fav-drivers");
     }
 
     private async Task RemoveTeam(string teamId)
     {
+        var index = _teams.FindIndex(row => row.TeamId == teamId);
+        await Motion.CaptureFlipAsync("fav-teams");
+        await Motion.PlayExitAsync($"[data-fav-item='{teamId}']");
         await FavouritesStore.ToggleTeamAsync(teamId);
-        await LoadAsync();
+        _teams.RemoveAll(row => row.TeamId == teamId);
+        _focusAfterRemove = NextFocus(_teams.Select(row => row.TeamId), index, "#fav-teams-heading");
+        await Motion.PlayFlipAsync("fav-teams");
+    }
+
+    private static string NextFocus(IEnumerable<string> remaining, int removedIndex, string heading)
+    {
+        var ids = remaining.ToList();
+        if (ids.Count == 0)
+        {
+            return heading;
+        }
+
+        var next = Math.Min(removedIndex, ids.Count - 1);
+        return $"[data-fav-item='{ids[next]}'] .fav";
     }
 
     private enum LoadStatus { Loading, Ready, Error }

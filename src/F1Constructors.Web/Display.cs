@@ -78,6 +78,9 @@ internal static class Display
     public static string TeamClass(string teamId) =>
         string.IsNullOrWhiteSpace(teamId) ? "team-row" : $"team-row team-{teamId}";
 
+    public static string TeamAbbreviation(string teamId, string? teamName) =>
+        F1Constructors.Core.ImageRules.TeamAbbreviation(teamId, teamName);
+
     public static string LapRecord(string? record)
     {
         if (string.IsNullOrWhiteSpace(record))

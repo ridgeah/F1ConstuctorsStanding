@@ -10,4 +10,6 @@ public sealed record DriverStanding(
     string? Nationality,
     decimal Points,
     int Wins,
-    decimal GapToLeader);
+    decimal GapToLeader,
+    string? ImageUrl = null,
+    string? ShortName = null);

@@ -1,0 +1,102 @@
+@inject MediaService Media
+@implements IDisposable
+
+<span class="media-slot driver-avatar media-@Size @Display.TeamClass(TeamId)">
+    @if (_src is not null && !_failed)
+    {
+        <img src="@_src"
+             alt="@AltText"
+             width="@Size"
+             height="@Size"
+             loading="@Loading"
+             decoding="async"
+             referrerpolicy="@(_remote ? "no-referrer" : null)"
+             @onerror="OnError" />
+    }
+    else
+    {
+        <span aria-hidden="true">@ImageRules.DriverInitials(Name)</span>
+    }
+</span>
+
+@code {
+    [Parameter] public string DriverId { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string TeamId { get; set; } = "";
+    [Parameter] public int Season { get; set; }
+    [Parameter] public int Size { get; set; } = 32;
+    [Parameter] public string? KnownImageUrl { get; set; }
+    [Parameter] public string? ShortName { get; set; }
+    [Parameter] public bool Eager { get; set; }
+    [Parameter] public bool Standalone { get; set; }
+
+    private string? _src;
+    private bool _remote;
+    private bool _failed;
+    private string _key = "";
+    private int _loadId;
+
+    private string Loading => Eager ? "eager" : "lazy";
+    private string AltText => Standalone ? $"Portrait of {Name}" : "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{DriverId}|{Season}|{KnownImageUrl}|{ShortName}";
+        if (key == _key)
+        {
+            return;
+        }
+
+        _key = key;
+        _failed = false;
+        _src = null;
+        _remote = false;
+        var loadId = ++_loadId;
+        try
+        {
+            var resolved = await Media.ResolveDriverAsync(DriverId, Season, KnownImageUrl, ShortName, Name);
+            if (loadId != _loadId)
+            {
+                return;
+            }
+
+            _src = resolved.Src;
+            _remote = resolved.Remote;
+        }
+        catch (Exception)
+        {
+            if (loadId != _loadId)
+            {
+                return;
+            }
+
+            _src = null;
+        }
+    }
+
+    private async Task OnError()
+    {
+        _failed = true;
+        var failed = _src;
+        _src = null;
+        try
+        {
+            var resolved = await Media.ResolveDriverAsync(DriverId, Season, KnownImageUrl, ShortName, Name);
+            if (resolved.Src is not null && resolved.Src != failed)
+            {
+                _src = resolved.Src;
+                _remote = resolved.Remote;
+                _failed = false;
+            }
+        }
+        catch (Exception)
+        {
+            _src = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _loadId++;
+    }
+}

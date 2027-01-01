@@ -1,6 +1,7 @@
 @page "/races/{SeasonYear:int}/{Round:int}"
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
+@inject MotionService Motion
 
 <PageTitle>Gridline · @(_weekend?.RaceName ?? "Weekend")</PageTitle>
 
@@ -41,22 +42,24 @@ else if (_weekend is not null)
         }
     </div>
 
-    @if (_tab == "race")
-    {
-        <ResultTable Rows="_weekend.Race" SeasonYear="SeasonYear" />
-    }
-    else if (_tab == "qualy")
-    {
-        <QualifyingTable Rows="_weekend.Qualifying" SeasonYear="SeasonYear" />
-    }
-    else if (_tab == "sprint")
-    {
-        <ResultTable Rows="_weekend.SprintRace" SeasonYear="SeasonYear" />
-    }
-    else
-    {
-        <QualifyingTable Rows="_weekend.SprintQualifying" SeasonYear="SeasonYear" />
-    }
+    <div @key="_tab" data-motion="tab">
+        @if (_tab == "race")
+        {
+            <ResultTable Rows="_weekend.Race" SeasonYear="SeasonYear" />
+        }
+        else if (_tab == "qualy")
+        {
+            <QualifyingTable Rows="_weekend.Qualifying" SeasonYear="SeasonYear" />
+        }
+        else if (_tab == "sprint")
+        {
+            <ResultTable Rows="_weekend.SprintRace" SeasonYear="SeasonYear" />
+        }
+        else
+        {
+            <QualifyingTable Rows="_weekend.SprintQualifying" SeasonYear="SeasonYear" />
+        }
+    </div>
 }
 
 @code {
@@ -71,6 +74,14 @@ else if (_weekend is not null)
     private int _loadId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_weekend is not null && _status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"weekend|{SeasonYear}|{Round}|{_tab}|ready");
+        }
+    }
 
     private async Task LoadAsync()
     {
