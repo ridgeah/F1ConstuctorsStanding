@@ -13,11 +13,32 @@ builder.Services.AddHttpClient("f1api", client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 });
 
+builder.Services.AddHttpClient("openf1", client =>
+{
+    client.BaseAddress = new Uri("https://api.openf1.org/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+
+builder.Services.AddHttpClient("local", client =>
+{
+    client.BaseAddress = new Uri(builder.HostEnvironment.BaseAddress);
+});
+
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IResponseCache, BrowserResponseCache>();
 builder.Services.AddScoped<IFavouritesStore, BrowserFavouritesStore>();
 builder.Services.AddScoped<SeasonContext>();
 builder.Services.AddScoped<MotionService>();
+builder.Services.AddScoped<IOpenF1Client>(sp =>
+    new OpenF1Client(
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("openf1"),
+        sp.GetRequiredService<IClock>(),
+        sp.GetRequiredService<IResponseCache>()));
+builder.Services.AddScoped<MediaService>(sp =>
+    new MediaService(
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("local"),
+        sp.GetRequiredService<IF1Catalog>(),
+        sp.GetRequiredService<IOpenF1Client>()));
 
 builder.Services.AddScoped<IConstructorsChampionshipClient>(sp =>
     new ConstructorsChampionshipClient(CreateClient(sp)));

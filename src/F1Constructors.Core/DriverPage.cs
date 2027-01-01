@@ -9,10 +9,11 @@ public sealed record DriverPage(
     string? ShortName,
     string? TeamId,
     string? TeamName,
-    IReadOnlyList<DriverSeasonResult> Results)
+    IReadOnlyList<DriverSeasonResult> Results,
+    string? ImageUrl = null)
 {
     public bool IsMissing => string.IsNullOrWhiteSpace(DriverName);
 
     public static DriverPage Missing(string driverId) =>
-        new(driverId, string.Empty, null, null, null, null, null, null, []);
+        new(driverId, string.Empty, null, null, null, null, null, null, [], null);
 }

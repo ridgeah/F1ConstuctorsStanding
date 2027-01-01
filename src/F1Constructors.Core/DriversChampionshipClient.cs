@@ -150,7 +150,9 @@ public sealed class DriversChampionshipClient : IDriversChampionshipClient
             string.IsNullOrWhiteSpace(row.Driver?.Nationality) ? null : row.Driver.Nationality,
             row.Points,
             row.Wins,
-            GapToLeader: 0);
+            GapToLeader: 0,
+            ImageUrl: string.IsNullOrWhiteSpace(row.Driver?.Image) ? null : row.Driver.Image,
+            ShortName: string.IsNullOrWhiteSpace(row.Driver?.ShortName) ? null : row.Driver.ShortName);
     }
 
     private sealed class ChampionshipResponseDto
@@ -178,6 +180,8 @@ public sealed class DriversChampionshipClient : IDriversChampionshipClient
         public string? Surname { get; set; }
         public string? Nationality { get; set; }
         public int? Number { get; set; }
+        public string? ShortName { get; set; }
+        public string? Image { get; set; }
     }
 
     private sealed class TeamDto
