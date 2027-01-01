@@ -1,6 +1,7 @@
 const CHART_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.6.5/+esm";
 
 const charts = new Map();
+const observers = new Map();
 let chartLib = null;
 let loadPromise = null;
 let motionQuery = null;
@@ -115,14 +116,44 @@ export async function render(canvasId, payload) {
     const config = buildConfig(library, payload, reduced);
     const chart = new library.Chart(context, config);
     charts.set(canvasId, chart);
+    observe(canvasId, canvas);
+    chart.resize();
+}
+
+export function resize(canvasId) {
+    const chart = charts.get(canvasId);
+    if (chart) {
+        chart.resize();
+    }
 }
 
 export function destroy(canvasId) {
+    const observer = observers.get(canvasId);
+    if (observer) {
+        observer.disconnect();
+        observers.delete(canvasId);
+    }
+
     const existing = charts.get(canvasId);
     if (existing) {
         existing.destroy();
         charts.delete(canvasId);
     }
+}
+
+function observe(canvasId, canvas) {
+    if (typeof ResizeObserver !== "function") {
+        return;
+    }
+
+    const previous = observers.get(canvasId);
+    if (previous) {
+        previous.disconnect();
+    }
+
+    const observer = new ResizeObserver(() => resize(canvasId));
+    observer.observe(canvas.parentElement ?? canvas);
+    observers.set(canvasId, observer);
 }
 
 export function destroyAll() {
@@ -134,7 +165,7 @@ export function destroyAll() {
 export function focus(elementId) {
     const element = document.getElementById(elementId);
     if (element) {
-        element.focus();
+        element.focus({ preventScroll: true });
     }
 }
 

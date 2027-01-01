@@ -3,6 +3,7 @@
 @inject SeasonContext Season
 @inject IFavouritesStore Favourites
 @inject MotionService Motion
+@inject ChartService Charts
 
 <PageTitle>Gridline · @(_page?.DriverName ?? "Driver")</PageTitle>
 
@@ -56,17 +57,6 @@ else if (_page is not null)
         {
             <p class="panel session-graphs-unsupported">Session graphs are available from 2023 onwards.</p>
         }
-        else
-        {
-            <DriverSessionGraphs @key="@(DriverId + "-" + _season)"
-                                 DriverId="@DriverId"
-                                 Season="_season"
-                                 TeamId="@(_page.TeamId ?? "")"
-                                 Page="_page"
-                                 Results="_page.Results"
-                                 RequestedRound="_graphRound"
-                                 OpenRequestId="_graphOpenId" />
-        }
         <div class="table-wrap" data-motion="reveal">
             <table class="standings standings-results">
                 <thead>
@@ -81,6 +71,8 @@ else if (_page is not null)
                 <tbody>
                     @foreach (var row in _page.Results)
                     {
+                        var expanded = _graphRound == row.Round;
+                        var detailsId = $"session-graphs-{row.Round}";
                         <tr>
                             <td>@row.Round</td>
                             <td>
@@ -92,8 +84,10 @@ else if (_page is not null)
                                         <button type="button"
                                                 class="graph-link"
                                                 id="@($"view-graph-{row.Round}")"
+                                                aria-expanded="@(expanded ? "true" : "false")"
+                                                aria-controls="@detailsId"
                                                 aria-label="@($"View graph for Round {row.Round}, {row.RaceName}")"
-                                                @onclick="() => OpenGraph(row.Round)">
+                                                @onclick="() => ToggleGraph(row.Round)">
                                             View graph
                                         </button>
                                     </div>
@@ -103,6 +97,24 @@ else if (_page is not null)
                             <td class="num">@Display.Points(row.Points)</td>
                             <td class="num">@(row.SprintFinishPosition is null ? "—" : Display.Position(row.SprintFinishPosition))</td>
                         </tr>
+                        @if (_season >= 2023)
+                        {
+                            <tr id="@detailsId" class="session-graphs-row" hidden="@(!expanded)">
+                                <td colspan="5">
+                                    @if (expanded)
+                                    {
+                                        <DriverSessionGraphs @key="@($"{DriverId}-{_season}-{row.Round}")"
+                                                             DriverId="@DriverId"
+                                                             Season="_season"
+                                                             TeamId="@(_page.TeamId ?? "")"
+                                                             Page="_page"
+                                                             Results="_page.Results"
+                                                             Round="row.Round"
+                                                             OnClosed="CloseGraphAsync" />
+                                    }
+                                </td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>
@@ -122,7 +134,7 @@ else if (_page is not null)
     private string _error = "The driver profile could not be loaded.";
     private int _loadId;
     private int? _graphRound;
-    private int _graphOpenId;
+    private int? _focusRound;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
@@ -131,6 +143,12 @@ else if (_page is not null)
         if (_page is not null && _status == LoadStatus.Ready)
         {
             await Motion.SyncAsync($"driver|{DriverId}|{_season}|ready");
+        }
+
+        if (_focusRound is int round)
+        {
+            _focusRound = null;
+            await Charts.FocusAsync($"view-graph-{round}");
         }
     }
 
@@ -165,10 +183,24 @@ else if (_page is not null)
         _favourite = snapshot.IsDriverFavourite(DriverId);
     }
 
-    private void OpenGraph(int round)
+    private void ToggleGraph(int round)
     {
-        _graphRound = round;
-        _graphOpenId++;
+        _graphRound = _graphRound == round ? null : round;
+        if (_graphRound is null)
+        {
+            _focusRound = round;
+        }
+    }
+
+    private Task CloseGraphAsync()
+    {
+        if (_graphRound is int round)
+        {
+            _focusRound = round;
+        }
+
+        _graphRound = null;
+        return Task.CompletedTask;
     }
 
     private enum LoadStatus { Loading, Ready, Empty, Error }

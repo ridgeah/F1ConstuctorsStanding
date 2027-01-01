@@ -72,6 +72,28 @@ public sealed class ChartService : IAsyncDisposable
         }
     }
 
+    public async Task ResizeAsync(string canvasId)
+    {
+        if (_module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _module.InvokeVoidAsync("resize", canvasId);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
     public async Task DestroyAsync(string canvasId)
     {
         if (_module is null)

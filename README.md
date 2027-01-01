@@ -30,7 +30,7 @@ The Vercel site is deployed manually from the published static `wwwroot` output.
 - `/races/{season}/{round}` — race and qualifying results, plus sprint where held
 - `/constructors` — constructors' championship
 - `/drivers` — drivers' championship
-- `/driver/{id}`, `/team/{id}`, `/circuit/{id}` — profiles and season results. From 2023 onwards, a driver season page can open lap times, tyre strategy and pit stops for Race, Qualifying and sprint sessions, and compare against one other driver from the same session.
+- `/driver/{id}`, `/team/{id}`, `/circuit/{id}` — profiles and season results. From 2023 onwards, **View graph** on a driver season row expands that race in place and shows lap times, tyre strategy and pit stops, with comparison against one other driver from the same session.
 - `/favourites` — drivers and teams starred on this device
 
 Add `?season=2025` to switch year. The season picker writes that query.

@@ -3,33 +3,11 @@
 @inject ChartService Charts
 @implements IAsyncDisposable
 
-<section class="panel session-graphs @Display.TeamClass(TeamId)" aria-labelledby="@_headingId">
-    <div class="session-graphs-head">
-        <h2 id="@_headingId" tabindex="-1">Session analysis · @Season</h2>
-        @if (!_open)
-        {
-            <p class="lede">See lap times, tyre strategy and pit stops.</p>
-            <button type="button" class="retry" id="@_showId" @onclick="ShowLatestAsync">Show graphs</button>
-        }
-    </div>
-
+<section class="session-graphs session-graphs-inline @Display.TeamClass(TeamId)" aria-labelledby="@_headingId">
+    <h2 id="@_headingId" class="session-graphs-inline-title">Session analysis · Round @Round</h2>
     @if (_open)
     {
         <div class="session-graphs-toolbar">
-            <div class="session-race-nav">
-                <button type="button" class="tab" @onclick="PreviousAsync" disabled="@(_roundIndex <= 0)">Previous round</button>
-                <label class="session-select">
-                    <span>Race</span>
-                    <select value="@_round" @onchange="OnRaceChanged" aria-label="Race">
-                        @foreach (var row in Results)
-                        {
-                            <option value="@row.Round">Round @row.Round · @row.RaceName</option>
-                        }
-                    </select>
-                </label>
-                <button type="button" class="tab" @onclick="NextAsync" disabled="@(_roundIndex >= Results.Count - 1)">Next round</button>
-            </div>
-
             @if (_weekend?.Sessions.Count > 0)
             {
                 <div class="tab-row session-choice" role="group" aria-label="Session">
@@ -244,35 +222,29 @@
     [Parameter] public string TeamId { get; set; } = "";
     [Parameter] public DriverPage? Page { get; set; }
     [Parameter] public IReadOnlyList<DriverSeasonResult> Results { get; set; } = [];
-    [Parameter] public int? RequestedRound { get; set; }
-    [Parameter] public int OpenRequestId { get; set; }
-    [Parameter] public EventCallback<string> OnClosed { get; set; }
+    [Parameter] public int Round { get; set; }
+    [Parameter] public EventCallback OnClosed { get; set; }
 
-    private readonly string _headingId = "session-analysis-heading";
-    private readonly string _canvasId = "session-analysis-canvas";
-    private readonly string _showId = "session-analysis-show";
+    private string _headingId => $"session-analysis-heading-{Round}";
+    private string _canvasId => $"session-analysis-canvas-{Round}";
     private readonly string _closeId = "session-analysis-close";
     private bool _open;
     private bool _loading;
     private bool _chartFailed;
     private bool _hideSlow;
-    private bool _pendingReveal;
     private int _round;
     private int _loadId;
-    private int _seenOpenRequest;
+    private int _seenRound;
     private string _session = "Race";
     private SessionChartKind _chartKind = SessionChartKind.LapTimes;
     private string _message = "";
     private string _liveMessage = "";
-    private string? _returnFocusId;
     private int? _comparison;
     private SessionGraphStatus _status = SessionGraphStatus.Ok;
     private SessionWeekendContext? _weekend;
     private SessionChartResult? _chart;
     private string? _renderedKey;
     private IReadOnlyList<SessionDriverOption> _sessionDrivers = [];
-
-    private int _roundIndex => Math.Max(0, Results.ToList().FindIndex(item => item.Round == _round));
 
     private IEnumerable<SessionDriverOption> ComparisonOptions =>
         _sessionDrivers.Where(item => _chart?.CurrentDriver is null || item.DriverNumber != _chart.CurrentDriver.DriverNumber);
@@ -292,23 +264,15 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (OpenRequestId != _seenOpenRequest && RequestedRound is int round)
+        if (Round != _seenRound)
         {
-            _seenOpenRequest = OpenRequestId;
-            _returnFocusId = $"view-graph-{round}";
-            await OpenAsync(round, resetSession: true, reveal: true);
+            _seenRound = Round;
+            await OpenAsync(Round, resetSession: true);
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_pendingReveal)
-        {
-            _pendingReveal = false;
-            var reduced = await Charts.PrefersReducedMotionAsync();
-            await Charts.RevealAsync(_headingId, reduced);
-        }
-
         if (_open && !_loading && !_chartFailed && _chart?.Data is not null && _status == SessionGraphStatus.Ok)
         {
             var key = PayloadKey();
@@ -325,23 +289,12 @@
                 }
 
                 _renderedKey = key;
+                await Charts.ResizeAsync(_canvasId);
             }
         }
     }
 
-    private async Task ShowLatestAsync()
-    {
-        if (Results.Count == 0)
-        {
-            return;
-        }
-
-        _returnFocusId = _showId;
-        var latest = Results.Max(item => item.Round);
-        await OpenAsync(latest, resetSession: true, reveal: true);
-    }
-
-    private async Task OpenAsync(int round, bool resetSession, bool reveal)
+    private async Task OpenAsync(int round, bool resetSession)
     {
         _open = true;
         _round = round;
@@ -350,36 +303,7 @@
             _session = "Race";
         }
 
-        _pendingReveal = reveal;
         await ReloadAsync();
-    }
-
-    private async Task PreviousAsync()
-    {
-        if (_roundIndex <= 0)
-        {
-            return;
-        }
-
-        await OpenAsync(Results[_roundIndex - 1].Round, resetSession: false, reveal: false);
-    }
-
-    private async Task NextAsync()
-    {
-        if (_roundIndex >= Results.Count - 1)
-        {
-            return;
-        }
-
-        await OpenAsync(Results[_roundIndex + 1].Round, resetSession: false, reveal: false);
-    }
-
-    private async Task OnRaceChanged(ChangeEventArgs args)
-    {
-        if (int.TryParse(args.Value?.ToString(), out var round))
-        {
-            await OpenAsync(round, resetSession: false, reveal: false);
-        }
     }
 
     private async Task SelectSessionAsync(string session)
@@ -421,12 +345,7 @@
         _weekend = null;
         _renderedKey = null;
         await Charts.DestroyAsync(_canvasId);
-        if (!string.IsNullOrWhiteSpace(_returnFocusId))
-        {
-            await Charts.FocusAsync(_returnFocusId);
-        }
-
-        await OnClosed.InvokeAsync(_returnFocusId);
+        await OnClosed.InvokeAsync();
     }
 
     private async Task ReloadAsync()
@@ -479,14 +398,6 @@
         {
             if (loadId != _loadId) return;
             SetState(SessionGraphStatus.Failed, "Session data could not be loaded.");
-        }
-    }
-
-    private void KeepSessionIfPresent()
-    {
-        if (_weekend is not null && _weekend.Sessions.All(item => item.DisplayName != _session))
-        {
-            _session = "Race";
         }
     }
 

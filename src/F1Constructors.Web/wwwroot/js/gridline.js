@@ -8,7 +8,7 @@ window.gridlineFocusMain = function () {
 window.gridlineFocusById = function (id) {
     const element = document.getElementById(id);
     if (element) {
-        element.focus();
+        element.focus({ preventScroll: true });
     }
 };
 

@@ -6,7 +6,8 @@ import {
     comparisonColour,
     coloursAreSimilar,
     shouldRetryLibraryLoad,
-    destroy
+    destroy,
+    resize
 } from "../../src/F1Constructors.Web/wwwroot/js/gridline-charts.js";
 
 test("reduced motion follows the media query", () => {
@@ -32,4 +33,8 @@ test("library load can be retried after a failure", () => {
 
 test("destroy is safe when no chart is attached", () => {
     destroy("missing-canvas");
+});
+
+test("resize is safe when no chart is attached", () => {
+    resize("missing-canvas");
 });
