@@ -52,8 +52,23 @@ else if (_page is not null)
     }
     else
     {
+        @if (_season < 2023)
+        {
+            <p class="panel session-graphs-unsupported">Session graphs are available from 2023 onwards.</p>
+        }
+        else
+        {
+            <DriverSessionGraphs @key="@(DriverId + "-" + _season)"
+                                 DriverId="@DriverId"
+                                 Season="_season"
+                                 TeamId="@(_page.TeamId ?? "")"
+                                 Page="_page"
+                                 Results="_page.Results"
+                                 RequestedRound="_graphRound"
+                                 OpenRequestId="_graphOpenId" />
+        }
         <div class="table-wrap" data-motion="reveal">
-            <table class="standings">
+            <table class="standings standings-results">
                 <thead>
                     <tr>
                         <th scope="col">Rd</th>
@@ -71,6 +86,18 @@ else if (_page is not null)
                             <td>
                                 <a href="@Season.WithSeason($"/races/{Season.SelectedSeason}/{row.Round}")">@row.RaceName</a>
                                 · <a href="@Season.WithSeason($"/circuit/{row.CircuitId}")">@row.CircuitName</a>
+                                @if (_season >= 2023)
+                                {
+                                    <div>
+                                        <button type="button"
+                                                class="graph-link"
+                                                id="@($"view-graph-{row.Round}")"
+                                                aria-label="@($"View graph for Round {row.Round}, {row.RaceName}")"
+                                                @onclick="() => OpenGraph(row.Round)">
+                                            View graph
+                                        </button>
+                                    </div>
+                                }
                             </td>
                             <td class="num">@Display.Position(row.FinishPosition)</td>
                             <td class="num">@Display.Points(row.Points)</td>
@@ -94,6 +121,8 @@ else if (_page is not null)
     private int _season;
     private string _error = "The driver profile could not be loaded.";
     private int _loadId;
+    private int? _graphRound;
+    private int _graphOpenId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
@@ -109,6 +138,7 @@ else if (_page is not null)
     {
         var loadId = ++_loadId;
         _status = LoadStatus.Loading;
+        _graphRound = null;
         try
         {
             await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
@@ -133,6 +163,12 @@ else if (_page is not null)
     {
         var snapshot = await Favourites.ToggleDriverAsync(DriverId);
         _favourite = snapshot.IsDriverFavourite(DriverId);
+    }
+
+    private void OpenGraph(int round)
+    {
+        _graphRound = round;
+        _graphOpenId++;
     }
 
     private enum LoadStatus { Loading, Ready, Empty, Error }

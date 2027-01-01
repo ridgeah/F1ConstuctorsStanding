@@ -94,4 +94,22 @@ internal static class Display
 
     public static int? ParseSeason(string? value) =>
         int.TryParse(value, out var season) && season > 0 ? season : null;
+
+    public static string LapTime(double? seconds)
+    {
+        if (seconds is null || seconds < 0)
+        {
+            return "—";
+        }
+
+        var totalMs = (int)Math.Round(seconds.Value * 1000, MidpointRounding.AwayFromZero);
+        var minutes = totalMs / 60_000;
+        var remainder = totalMs % 60_000;
+        var secs = remainder / 1000;
+        var millis = remainder % 1000;
+        return string.Create(CultureInfo.InvariantCulture, $"{minutes}:{secs:00}.{millis:000}");
+    }
+
+    public static string DurationSeconds(double? seconds) =>
+        seconds is null ? "—" : seconds.Value.ToString("0.000", CultureInfo.InvariantCulture) + " s";
 }

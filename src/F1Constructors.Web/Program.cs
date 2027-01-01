@@ -40,6 +40,7 @@ builder.Services.AddScoped<IResponseCache, BrowserResponseCache>();
 builder.Services.AddScoped<IFavouritesStore, BrowserFavouritesStore>();
 builder.Services.AddScoped<SeasonContext>();
 builder.Services.AddScoped<MotionService>();
+builder.Services.AddScoped<ChartService>();
 builder.Services.AddScoped<IOpenF1Client>(sp =>
     new OpenF1Client(
         sp.GetRequiredService<IHttpClientFactory>().CreateClient("openf1"),
