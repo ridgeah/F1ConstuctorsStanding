@@ -2,7 +2,8 @@
 @inject SeasonContext Season
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@implements IDisposable
+@inject MotionService Motion
+@implements IAsyncDisposable
 
 <a class="skip-link" href="@SkipHref" @onclick="FocusMainAsync" @onclick:preventDefault="true">Skip to content</a>
 
@@ -34,7 +35,9 @@
 </nav>
 
 <main id="main" tabindex="-1">
-    @Body
+    <div class="page-enter">
+        @Body
+    </div>
 </main>
 
 <footer class="site-footer">
@@ -132,11 +135,38 @@
     private void OnSeasonContextChanged() => InvokeAsync(StateHasChanged);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
-        InvokeAsync(StateHasChanged);
+        InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await SyncMotionAsync();
+        });
 
-    public void Dispose()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Motion.EnsureStartedAsync();
+        }
+
+        await SyncMotionAsync();
+    }
+
+    private async Task SyncMotionAsync()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        if (uri.Fragment == "#main")
+        {
+            return;
+        }
+
+        var season = Season.SelectedSeason ?? Season.DefaultSeason;
+        await Motion.SyncAsync($"{uri.AbsolutePath}|{season}|layout");
+    }
+
+    public async ValueTask DisposeAsync()
     {
         Season.Changed -= OnSeasonContextChanged;
         Nav.LocationChanged -= OnLocationChanged;
+        await Motion.DisposeAsync();
     }
 }

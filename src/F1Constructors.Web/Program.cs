@@ -17,6 +17,7 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IResponseCache, BrowserResponseCache>();
 builder.Services.AddScoped<IFavouritesStore, BrowserFavouritesStore>();
 builder.Services.AddScoped<SeasonContext>();
+builder.Services.AddScoped<MotionService>();
 
 builder.Services.AddScoped<IConstructorsChampionshipClient>(sp =>
     new ConstructorsChampionshipClient(CreateClient(sp)));

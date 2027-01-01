@@ -6,6 +6,8 @@ Unofficial Formula 1 companion for fans. Gridline is not associated with Formula
 
 Blazor WebAssembly app that shows championship standings, a local-time race calendar, weekend results, and driver, team, and circuit pages from [f1api.dev](https://f1api.dev). The default season rolls over automatically. Favourites stay on the device. There is no sign-in and no backend.
 
+Page motion uses vanilla [Motion](https://motion.dev) 15.1.0, loaded lazily from `https://cdn.jsdelivr.net/npm/motion@15.1.0/+esm`. Agent guidance is pinned from [motiondivision/ai-kit](https://github.com/motiondivision/ai-kit/tree/293de53a125d2f1626a5a315fe33d99b0b5349a6) at commit `293de53a125d2f1626a5a315fe33d99b0b5349a6` (`motion-ai` 14.5.0, MIT) in `.cursor/skills/motion/` and `.claude/skills/motion/`.
+
 The Vercel site is deployed manually from the published static `wwwroot` output. Direct loads of client routes use the SPA fallback in `vercel.json`.
 
 ## Pages

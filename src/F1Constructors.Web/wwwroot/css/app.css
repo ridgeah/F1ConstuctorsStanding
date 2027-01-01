@@ -23,6 +23,14 @@
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --team: #8b95a7;
+    --motion-fast: 160ms;
+    --motion-base: 240ms;
+    --motion-large: 420ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-enter {
+    min-width: 0;
 }
 
 * { box-sizing: border-box; }
