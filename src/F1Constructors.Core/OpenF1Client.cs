@@ -15,14 +15,20 @@ public sealed class OpenF1Client : IOpenF1Client
     private readonly HttpClient _httpClient;
     private readonly IClock _clock;
     private readonly IResponseCache? _cache;
+    private readonly OpenF1RequestLimiter? _limiter;
     private readonly Dictionary<int, Task<SeasonHeadshots>> _inflight = [];
     private readonly object _gate = new();
 
-    public OpenF1Client(HttpClient httpClient, IClock clock, IResponseCache? cache = null)
+    public OpenF1Client(
+        HttpClient httpClient,
+        IClock clock,
+        IResponseCache? cache = null,
+        OpenF1RequestLimiter? limiter = null)
     {
         _httpClient = httpClient;
         _clock = clock;
         _cache = cache;
+        _limiter = limiter;
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetHeadshotsByAcronymAsync(
@@ -116,12 +122,9 @@ public sealed class OpenF1Client : IOpenF1Client
 
     private async Task<SeasonHeadshots> FetchSeasonAsync(int season, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
-
         var sessions = await GetJsonAsync<List<SessionDto>>(
             $"v1/sessions?year={season}&session_name=Race",
-            timeout.Token);
+            cancellationToken);
         if (sessions is null || sessions.Count == 0)
         {
             return SeasonHeadshots.Empty;
@@ -143,7 +146,7 @@ public sealed class OpenF1Client : IOpenF1Client
 
         var drivers = await GetJsonAsync<List<DriverDto>>(
             $"v1/drivers?meeting_key={latest.MeetingKey}",
-            timeout.Token);
+            cancellationToken);
         if (drivers is null)
         {
             return SeasonHeadshots.Empty;
@@ -191,9 +194,19 @@ public sealed class OpenF1Client : IOpenF1Client
         HttpResponseMessage response;
         try
         {
-            response = await _httpClient.GetAsync(path, cancellationToken);
+            if (_limiter is null)
+            {
+                response = await SendHeadshotAsync(path, cancellationToken);
+            }
+            else
+            {
+                response = await _limiter.EnqueueAsync(
+                    ct => SendHeadshotAsync(path, ct),
+                    OpenF1RequestPriority.Headshot,
+                    cancellationToken);
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             return null;
         }
@@ -215,6 +228,13 @@ public sealed class OpenF1Client : IOpenF1Client
                 return null;
             }
         }
+    }
+
+    private async Task<HttpResponseMessage> SendHeadshotAsync(string path, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        return await _httpClient.GetAsync(path, timeout.Token);
     }
 
     public sealed record SeasonHeadshots(

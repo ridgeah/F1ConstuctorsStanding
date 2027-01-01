@@ -126,8 +126,11 @@ public static class ImageRules
             return string.Empty;
         }
 
-        var chars = name.Trim().ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch == ' ').ToArray();
-        return string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var folded = name.Trim().Normalize(System.Text.NormalizationForm.FormD);
+        var chars = folded.Where(ch =>
+            System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark
+            && (char.IsLetterOrDigit(ch) || ch == ' ')).ToArray();
+        return string.Join(' ', new string(chars).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static bool StartsWithFallback(string value) =>
