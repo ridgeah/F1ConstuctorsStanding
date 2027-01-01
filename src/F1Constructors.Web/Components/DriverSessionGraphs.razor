@@ -47,7 +47,9 @@
             }
 
             <div class="tab-row" role="group" aria-label="Chart type">
-                <button type="button" class="tab active" aria-pressed="true">Lap times</button>
+                <button type="button" class="tab @(_chartKind == SessionChartKind.LapTimes ? "active" : null)" aria-pressed="@(_chartKind == SessionChartKind.LapTimes ? "true" : "false")" @onclick="() => SelectChartAsync(SessionChartKind.LapTimes)">Lap times</button>
+                <button type="button" class="tab @(_chartKind == SessionChartKind.TyreStrategy ? "active" : null)" aria-pressed="@(_chartKind == SessionChartKind.TyreStrategy ? "true" : "false")" @onclick="() => SelectChartAsync(SessionChartKind.TyreStrategy)">Tyre strategy</button>
+                <button type="button" class="tab @(_chartKind == SessionChartKind.PitStops ? "active" : null)" aria-pressed="@(_chartKind == SessionChartKind.PitStops ? "true" : "false")" @onclick="() => SelectChartAsync(SessionChartKind.PitStops)">Pit stops</button>
             </div>
 
             <label class="session-select">
@@ -61,13 +63,16 @@
                 </select>
             </label>
 
-            <label class="session-check">
-                <input type="checkbox" checked="@_hideSlow" @onchange="OnHideSlowChanged" />
-                Hide slow laps
-            </label>
-            @if (_chart?.Data?.LapSeries.FirstOrDefault()?.HiddenSlowLaps is int hidden && hidden > 0 && _hideSlow)
+            @if (_chartKind == SessionChartKind.LapTimes)
             {
-                <p class="muted">@hidden slow laps hidden. The data table still lists every lap.</p>
+                <label class="session-check">
+                    <input type="checkbox" checked="@_hideSlow" @onchange="OnHideSlowChanged" />
+                    Hide slow laps
+                </label>
+                @if (_chart?.Data?.LapSeries.FirstOrDefault()?.HiddenSlowLaps is int hidden && hidden > 0 && _hideSlow)
+                {
+                    <p class="muted">@hidden slow laps hidden. The data table still lists every lap.</p>
+                }
             }
 
             <button type="button" class="tab" id="@_closeId" @onclick="CloseAsync">Close graphs</button>
@@ -100,7 +105,7 @@
         }
         else if (_chart?.Data is not null)
         {
-            @if (_chart.Data.LapSeries.FirstOrDefault() is { } current)
+            @if (_chartKind == SessionChartKind.LapTimes && _chart.Data.LapSeries.FirstOrDefault() is { } current)
             {
                 <p class="session-summary">
                     @current.LapsCompleted laps with a recorded time
@@ -108,19 +113,23 @@
                     · @current.PitVisits pit visits
                 </p>
             }
-            @if (_chart.Data.PitMarkersUnavailable)
+            @if (_chart.Data.PitMarkersUnavailable && _chartKind == SessionChartKind.LapTimes)
             {
                 <p class="muted">Pit markers are unavailable.</p>
             }
             <p class="muted">@_chart.Data.Summary</p>
-            <div class="chart-frame chart-frame-laps">
+            @if (_chartKind == SessionChartKind.PitStops && (_session is "Qualifying" or "Sprint qualifying"))
+            {
+                <p class="muted">These records are pit-lane visits.</p>
+            }
+            <div class="@ChartFrameClass" tabindex="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? 0 : null)" aria-label="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? "Tyre strategy chart" : null)">
                 <canvas id="@_canvasId" role="img" aria-label="@_chart.Data.Summary"></canvas>
             </div>
         }
 
         <details class="chart-table" open="@_chartFailed">
             <summary>View data table</summary>
-            @if (_chart?.Data is not null)
+            @if (_chart?.Data is not null && _chartKind == SessionChartKind.LapTimes)
             {
                 <div class="table-wrap">
                     <table class="standings">
@@ -158,6 +167,66 @@
                     </table>
                 </div>
             }
+            else if (_chart?.Data is not null && _chartKind == SessionChartKind.TyreStrategy)
+            {
+                <div class="table-wrap">
+                    <table class="standings">
+                        <caption>Tyre stints for the displayed drivers</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Driver</th>
+                                <th scope="col">Stint</th>
+                                <th scope="col">Compound</th>
+                                <th scope="col">Start lap</th>
+                                <th scope="col">End lap</th>
+                                <th scope="col">Laps</th>
+                                <th scope="col">Starting tyre age</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var stint in _chart.Data.TyreStints)
+                            {
+                                <tr>
+                                    <td>@stint.Driver.Acronym</td>
+                                    <td>@stint.StintNumber</td>
+                                    <td>@stint.Compound</td>
+                                    <td>@(stint.LapStart?.ToString() ?? "—")</td>
+                                    <td>@(stint.LapEnd?.ToString() ?? "—")</td>
+                                    <td>@(stint.LapCount?.ToString() ?? "—")</td>
+                                    <td>@(stint.TyreAgeAtStart?.ToString() ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (_chart?.Data is not null && _chartKind == SessionChartKind.PitStops)
+            {
+                <div class="table-wrap">
+                    <table class="standings">
+                        <caption>Pit stops for the displayed drivers</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Driver</th>
+                                <th scope="col">Lap</th>
+                                <th scope="col">Pit-lane time</th>
+                                <th scope="col">Stationary time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var stop in _chart.Data.PitStops)
+                            {
+                                <tr>
+                                    <td>@stop.Driver.Acronym</td>
+                                    <td>@stop.LapNumber</td>
+                                    <td>@Display.DurationSeconds(stop.LaneSeconds)</td>
+                                    <td>@Display.DurationSeconds(stop.StopSeconds)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </details>
     }
 </section>
@@ -185,6 +254,7 @@
     private int _loadId;
     private int _seenOpenRequest;
     private string _session = "Race";
+    private SessionChartKind _chartKind = SessionChartKind.LapTimes;
     private string _message = "";
     private string _liveMessage = "";
     private string? _returnFocusId;
@@ -199,6 +269,15 @@
 
     private IEnumerable<SessionDriverOption> ComparisonOptions =>
         _sessionDrivers.Where(item => _chart?.CurrentDriver is null || item.DriverNumber != _chart.CurrentDriver.DriverNumber);
+
+    private int DisplayedDriverCount => _comparison is null ? 1 : 2;
+
+    private string ChartFrameClass => _chartKind switch
+    {
+        SessionChartKind.TyreStrategy => "chart-frame chart-frame-tyres",
+        SessionChartKind.PitStops => "chart-frame chart-frame-pits",
+        _ => "chart-frame chart-frame-laps"
+    };
 
     protected override async Task OnParametersSetAsync()
     {
@@ -224,7 +303,7 @@
             var key = PayloadKey();
             if (key != _renderedKey)
             {
-                var payload = BuildLapPayload(_chart.Data, _renderedKey is not null);
+                var payload = BuildPayload(_chart.Data, _renderedKey is not null);
                 var ok = await Charts.RenderAsync(_canvasId, payload);
                 if (!ok)
                 {
@@ -295,6 +374,12 @@
     private async Task SelectSessionAsync(string session)
     {
         _session = session;
+        await ReloadAsync();
+    }
+
+    private async Task SelectChartAsync(SessionChartKind kind)
+    {
+        _chartKind = kind;
         await ReloadAsync();
     }
 
@@ -373,7 +458,7 @@
                 _session = "Race";
             }
 
-            var chart = await Graphs.LoadChartAsync(_weekend, _session, SessionChartKind.LapTimes, _comparison, _hideSlow);
+            var chart = await Graphs.LoadChartAsync(_weekend, _session, _chartKind, _comparison, _hideSlow);
             if (loadId != _loadId) return;
             _chart = chart;
             _sessionDrivers = chart.SessionDrivers ?? [];
@@ -403,7 +488,14 @@
     }
 
     private string PayloadKey() =>
-        $"{DriverId}|{Season}|{_round}|{_session}|{_comparison}|{_hideSlow}|{_chart?.Data?.Summary}";
+        $"{DriverId}|{Season}|{_round}|{_session}|{_chartKind}|{_comparison}|{_hideSlow}|{_chart?.Data?.Summary}";
+
+    private object BuildPayload(SessionChartData data, bool update) => _chartKind switch
+    {
+        SessionChartKind.TyreStrategy => BuildTyrePayload(data, update),
+        SessionChartKind.PitStops => BuildPitPayload(data, update),
+        _ => BuildLapPayload(data, update)
+    };
 
     private object BuildLapPayload(SessionChartData data, bool update)
     {
@@ -462,6 +554,76 @@
             series
         };
     }
+
+    private object BuildTyrePayload(SessionChartData data, bool update)
+    {
+        var drivers = data.TyreStints.Select(item => item.Driver).DistinctBy(item => item.DriverNumber).ToList();
+        var maxStint = data.TyreStints.Count == 0 ? 0 : data.TyreStints.Max(item => item.StintNumber);
+        var datasets = Enumerable.Range(1, maxStint).Select(stintNumber => new
+        {
+            label = data.TyreStints.FirstOrDefault(item => item.StintNumber == stintNumber)?.Compound ?? $"Stint {stintNumber}",
+            colour = CompoundColour(data.TyreStints.FirstOrDefault(item => item.StintNumber == stintNumber)?.Compound ?? "Unknown"),
+            data = drivers.Select(driver =>
+            {
+                var stint = data.TyreStints.FirstOrDefault(item => item.Driver.DriverNumber == driver.DriverNumber && item.StintNumber == stintNumber && item.PlotStart is not null);
+                return stint is null ? null : new[] { stint.PlotStart, stint.PlotEnd };
+            }).ToList()
+        }).ToList();
+
+        return new
+        {
+            kind = "tyres",
+            animate = !update,
+            labels = drivers.Select(item => item.Acronym).ToList(),
+            datasets,
+            rows = drivers.Select(driver =>
+            {
+                var stints = data.TyreStints.Where(item => item.Driver.DriverNumber == driver.DriverNumber);
+                return new
+                {
+                    tooltip = string.Join(" · ", stints.Select(stint => $"{stint.Compound} laps {stint.LapStart}–{stint.LapEnd} ({stint.LapCount} laps, age {stint.TyreAgeAtStart?.ToString() ?? "—"})"))
+                };
+            }).ToList()
+        };
+    }
+
+    private object BuildPitPayload(SessionChartData data, bool update)
+    {
+        var labels = data.PitStops.Select(item => item.LapNumber).Distinct().OrderBy(item => item).ToList();
+        var series = new[] { data.CurrentDriver, data.ComparisonDriver }.Where(item => item is not null).Select(driver =>
+        {
+            var stops = data.PitStops.Where(item => item.Driver.DriverNumber == driver!.DriverNumber).ToList();
+            return new
+            {
+                label = driver!.Acronym,
+                colour = driver.TeamColour,
+                comparison = driver.DriverNumber != data.CurrentDriver.DriverNumber,
+                values = labels.Select(lap => stops.FirstOrDefault(item => item.LapNumber == lap)?.LaneSeconds).ToList(),
+                meta = labels.Select(lap =>
+                {
+                    var stop = stops.FirstOrDefault(item => item.LapNumber == lap);
+                    return new
+                    {
+                        tooltip = stop is null
+                            ? driver.Acronym
+                            : $"{driver.Acronym} · Lap {lap} · Pit-lane time {Display.DurationSeconds(stop.LaneSeconds)} · Stationary time {Display.DurationSeconds(stop.StopSeconds)}"
+                    };
+                }).ToList()
+            };
+        }).ToList();
+
+        return new { kind = "pits", animate = !update, labels, series };
+    }
+
+    private static string CompoundColour(string compound) => compound switch
+    {
+        "Soft" => "#e10600",
+        "Medium" => "#f0c14b",
+        "Hard" => "#f4f7fb",
+        "Intermediate" => "#43b548",
+        "Wet" => "#4c78d0",
+        _ => "#8b95a7"
+    };
 
     private static string PitLabel(LapChartPoint lap) =>
         lap.PitOut && lap.PitIn ? "Out / in" : lap.PitOut ? "Pit out" : lap.PitIn ? "Pit in" : "—";

@@ -149,6 +149,43 @@ public sealed class SessionGraphService : ISessionGraphService
         var pitFailed = false;
         var stintFailed = false;
 
+        IReadOnlyList<OpenF1Stint> sessionStints = [];
+        IReadOnlyList<OpenF1PitStop> sessionPits = [];
+        if (chart is SessionChartKind.TyreStrategy or SessionChartKind.PitStops)
+        {
+            if (chart == SessionChartKind.TyreStrategy)
+            {
+                var stints = await CachedAsync(
+                    $"session-graph:v1:stints:{choice.Session.SessionKey}",
+                    ttl,
+                    8_000,
+                    ct => _client.GetStintsAsync(choice.Session.SessionKey, null, ct),
+                    cancellationToken).ConfigureAwait(false);
+                if (IsHardFailure(stints.Status))
+                {
+                    return FailChart(stints.Status, sessionDrivers, current);
+                }
+
+                sessionStints = stints.Value ?? [];
+            }
+
+            if (chart == SessionChartKind.PitStops)
+            {
+                var pits = await CachedAsync(
+                    $"session-graph:v1:pit:{choice.Session.SessionKey}",
+                    ttl,
+                    8_000,
+                    ct => _client.GetPitStopsAsync(choice.Session.SessionKey, null, ct),
+                    cancellationToken).ConfigureAwait(false);
+                if (IsHardFailure(pits.Status))
+                {
+                    return FailChart(pits.Status, sessionDrivers, current);
+                }
+
+                sessionPits = pits.Value ?? [];
+            }
+        }
+
         foreach (var driver in displayed)
         {
             if (chart is SessionChartKind.LapTimes or SessionChartKind.TyreStrategy)
@@ -167,36 +204,50 @@ public sealed class SessionGraphService : ISessionGraphService
                 lapsByDriver[driver.DriverNumber] = laps.Value ?? [];
             }
 
-            var stints = await CachedAsync(
-                $"session-graph:v1:stints:{choice.Session.SessionKey}:{driver.DriverNumber}",
-                ttl,
-                4_000,
-                ct => _client.GetStintsAsync(choice.Session.SessionKey, driver.DriverNumber, ct),
-                cancellationToken).ConfigureAwait(false);
-            if (IsHardFailure(stints.Status))
+            if (chart == SessionChartKind.TyreStrategy)
             {
-                stintFailed = true;
-                stintsByDriver[driver.DriverNumber] = [];
+                stintsByDriver[driver.DriverNumber] = sessionStints.Where(item => item.DriverNumber == driver.DriverNumber).ToList();
             }
             else
             {
-                stintsByDriver[driver.DriverNumber] = stints.Value ?? [];
+                var stints = await CachedAsync(
+                    $"session-graph:v1:stints:{choice.Session.SessionKey}:{driver.DriverNumber}",
+                    ttl,
+                    4_000,
+                    ct => _client.GetStintsAsync(choice.Session.SessionKey, driver.DriverNumber, ct),
+                    cancellationToken).ConfigureAwait(false);
+                if (IsHardFailure(stints.Status))
+                {
+                    stintFailed = true;
+                    stintsByDriver[driver.DriverNumber] = [];
+                }
+                else
+                {
+                    stintsByDriver[driver.DriverNumber] = stints.Value ?? [];
+                }
             }
 
-            var pits = await CachedAsync(
-                $"session-graph:v1:pit:{choice.Session.SessionKey}:{driver.DriverNumber}",
-                ttl,
-                4_000,
-                ct => _client.GetPitStopsAsync(choice.Session.SessionKey, driver.DriverNumber, ct),
-                cancellationToken).ConfigureAwait(false);
-            if (IsHardFailure(pits.Status))
+            if (chart == SessionChartKind.PitStops)
             {
-                pitFailed = true;
-                pitsByDriver[driver.DriverNumber] = [];
+                pitsByDriver[driver.DriverNumber] = sessionPits.Where(item => item.DriverNumber == driver.DriverNumber).ToList();
             }
             else
             {
-                pitsByDriver[driver.DriverNumber] = pits.Value ?? [];
+                var pits = await CachedAsync(
+                    $"session-graph:v1:pit:{choice.Session.SessionKey}:{driver.DriverNumber}",
+                    ttl,
+                    4_000,
+                    ct => _client.GetPitStopsAsync(choice.Session.SessionKey, driver.DriverNumber, ct),
+                    cancellationToken).ConfigureAwait(false);
+                if (IsHardFailure(pits.Status))
+                {
+                    pitFailed = true;
+                    pitsByDriver[driver.DriverNumber] = [];
+                }
+                else
+                {
+                    pitsByDriver[driver.DriverNumber] = pits.Value ?? [];
+                }
             }
         }
 

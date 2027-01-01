@@ -908,6 +908,8 @@ a { color: var(--text); }
     touch-action: pan-y;
 }
 .chart-frame-laps, .chart-frame-pits { height: 280px; }
+.chart-frame-tyres { min-height: 160px; height: 172px; overflow-y: auto; }
+.chart-frame-tyres canvas { min-height: 160px; }
 .chart-frame canvas { width: 100% !important; height: 100% !important; }
 .chart-status { min-height: 1.4rem; color: var(--muted); margin-top: 0.6rem; }
 .session-summary { margin: 0.8rem 0 0; }
@@ -927,6 +929,7 @@ a { color: var(--text); }
 @media (min-width: 768px) {
     .chart-frame { min-height: 380px; }
     .chart-frame-laps, .chart-frame-pits { height: 380px; }
+    .chart-frame-tyres { height: 172px; }
     .session-graphs-toolbar { grid-template-columns: 1fr; }
 }
 

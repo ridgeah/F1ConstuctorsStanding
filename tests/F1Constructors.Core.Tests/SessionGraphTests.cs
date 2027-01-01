@@ -378,6 +378,69 @@ public class SessionGraphTests
         Assert.Equal(["Race", "Qualifying", "Sprint", "Sprint qualifying"], names);
     }
 
+    [Fact]
+    public void Stint_intervals_touch_without_overlap_and_unknown_compounds_stay_named()
+    {
+        Assert.Equal((0d, 15d), SessionGraphResolver.StintPlotInterval(1, 15, 56));
+        Assert.Equal((15d, 56d), SessionGraphResolver.StintPlotInterval(16, 56, 56));
+        Assert.Equal("Unknown", SessionGraphResolver.CompoundName("TEST"));
+        Assert.Equal("#8b95a7", SessionGraphResolver.CompoundColour("unknown"));
+        Assert.Equal((0d, 20d), SessionGraphResolver.StintPlotInterval(1, null, 20));
+        Assert.Null(SessionGraphResolver.StintPlotInterval(1, null, null));
+    }
+
+    [Fact]
+    public async Task Slow_laps_pit_flags_and_missing_durations_are_prepared_for_the_chart()
+    {
+        Assert.True(SessionGraphResolver.IsSlowLap(110, 100));
+        Assert.False(SessionGraphResolver.IsSlowLap(106, 100));
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var path = request.RequestUri?.PathAndQuery ?? string.Empty;
+            if (path.Contains("/v1/laps", StringComparison.Ordinal))
+            {
+                return Json(HttpStatusCode.OK, """
+                    [
+                      { "driver_number": 1, "lap_number": 1, "lap_duration": 100, "is_pit_out_lap": false },
+                      { "driver_number": 1, "lap_number": 2, "lap_duration": null, "is_pit_out_lap": true },
+                      { "driver_number": 1, "lap_number": 3, "lap_duration": 120, "is_pit_out_lap": false }
+                    ]
+                    """);
+            }
+
+            if (path.Contains("/v1/pit", StringComparison.Ordinal))
+            {
+                return Json(HttpStatusCode.OK, """[{ "driver_number": 1, "lap_number": 2, "lane_duration": 22, "stop_duration": 2.1 }]""");
+            }
+
+            return SeasonResponse(request);
+        });
+        var service = CreateService(handler, Now);
+        var resolved = await service.ResolveWeekendAsync(2025, Driver(), 2, Weekend(2, "China", "Shanghai", new DateTimeOffset(2025, 3, 23, 7, 0, 0, TimeSpan.Zero), new DateOnly(2025, 3, 23), true));
+        var chart = await service.LoadChartAsync(resolved.Value!, "Race", SessionChartKind.LapTimes, null, true);
+        var series = chart.Data!.LapSeries[0];
+        Assert.Null(series.Laps[1].LapDuration);
+        Assert.True(series.Laps[1].PitOut);
+        Assert.True(series.Laps[1].PitIn);
+        Assert.True(series.Laps[2].HiddenSlow);
+        Assert.Equal(1, series.HiddenSlowLaps);
+        Assert.Equal(2, series.Laps.Count(lap => lap.LapDuration is not null));
+    }
+
+    [Fact]
+    public void Multiple_pit_stops_keep_lane_and_stationary_times()
+    {
+        var stops = new[]
+        {
+            new OpenF1PitStop(1, 13, null, 22.4, 30, 2.2),
+            new OpenF1PitStop(1, 34, null, null, 21.8, 2.4)
+        };
+        Assert.Equal(22.4, SessionGraphResolver.PitLaneSeconds(stops[0]));
+        Assert.Equal(21.8, SessionGraphResolver.PitLaneSeconds(stops[1]));
+        Assert.Equal(2.2, stops[0].StopDuration);
+        Assert.Equal(2, stops.Length);
+    }
+
     private static SessionGraphService CreateService(HttpMessageHandler handler, DateTimeOffset now, SessionGraphCache? cache = null)
     {
         var clock = new MutableClock(now);
