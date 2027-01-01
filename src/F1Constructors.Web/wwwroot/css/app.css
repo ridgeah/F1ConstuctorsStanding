@@ -630,7 +630,30 @@ h3 { font-size: 1.35rem; }
     border-top: 4px solid var(--team, var(--line));
     border-radius: 14px 14px 0 0;
     padding: 0.75rem 0.55rem 0.7rem;
-    height: 8.8rem;
+    height: 12.2rem;
+}
+
+.podium-media {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.35rem;
+}
+
+.podium-chequer { margin-top: 0.35rem; }
+
+.loading-lights { justify-content: center; margin: 0 auto 0.9rem; }
+
+.loading-lights .start-light { animation: light-pulse 1s ease-in-out infinite; }
+.loading-lights .start-light:nth-child(2) { animation-delay: 0.12s; }
+.loading-lights .start-light:nth-child(3) { animation-delay: 0.24s; }
+.loading-lights .start-light:nth-child(4) { animation-delay: 0.36s; }
+.loading-lights .start-light:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes light-pulse {
+    0%, 100% { background: #3a1010; }
+    50% { background: #ff4d4d; }
 }
 
 .podium-step {
@@ -803,6 +826,7 @@ a { color: var(--text); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .loading-lights .start-light { animation: none; background: #ff4d4d; }
     *, *::before, *::after {
         animation: none !important;
         transition: none !important;
@@ -833,7 +857,7 @@ a { color: var(--text); }
     .standings-results .driver-meta,
     .standings-qualy .driver-meta { display: block; margin-top: 0.15rem; }
     .podium { gap: 0.35rem; }
-    .podium-copy { padding: 0.65rem 0.35rem; height: 9.4rem; }
+    .podium-copy { padding: 0.65rem 0.35rem; height: 12.8rem; }
     .podium-place a { font-size: 0.92rem; }
     .podium-place p { font-size: 0.8rem; }
 }
@@ -842,6 +866,6 @@ a { color: var(--text); }
     .brand strong { font-size: 1.55rem; letter-spacing: 0.08em; }
     .season-picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .site-header { gap: 0.4rem; }
-    .podium-copy { height: 10.4rem; }
+    .podium-copy { height: 13.6rem; }
     .podium-copy a, .podium-copy p { -webkit-line-clamp: 3; }
 }

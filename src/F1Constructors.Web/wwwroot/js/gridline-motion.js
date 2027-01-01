@@ -558,6 +558,13 @@ export function shouldAnimateNavigation() {
     return !ignore;
 }
 
+export function focusSelector(selector) {
+    const node = document.querySelector(selector);
+    if (node) {
+        node.focus();
+    }
+}
+
 export function resetForTests() {
     lastSyncKey = "";
     started = false;

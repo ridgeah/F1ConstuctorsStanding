@@ -12,14 +12,14 @@ else
         var first = podium.FirstOrDefault(row => row.Position == 1);
         var second = podium.FirstOrDefault(row => row.Position == 2);
         var third = podium.FirstOrDefault(row => row.Position == 3);
-        <div class="podium" aria-label="Podium">
+        <div class="podium" aria-label="Podium" data-motion="podium">
             @PodiumPlace(second, "p2", "P2")
             @PodiumPlace(first, "p1", "P1")
             @PodiumPlace(third, "p3", "P3")
         </div>
     }
     <div class="table-wrap">
-        <table class="standings standings-results">
+        <table class="standings standings-results" data-motion="rows">
             <caption class="visually-hidden">Full classification</caption>
             <thead>
                 <tr>
@@ -37,10 +37,20 @@ else
                     <tr class="@Display.TeamClass(row.TeamId)">
                         <td class="pos">@Display.Position(row.Position)</td>
                         <td class="team">
-                            <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
-                            <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></span>
+                            <span class="identity">
+                                <DriverAvatar DriverId="@row.DriverId" Name="@row.DriverName" TeamId="@row.TeamId" Season="SeasonYear" Size="32" />
+                                <span>
+                                    <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                                    <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></span>
+                                </span>
+                            </span>
                         </td>
-                        <td class="team-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
+                        <td class="team-col">
+                            <span class="identity">
+                                <TeamLogo TeamId="@row.TeamId" Name="@row.TeamName" Season="SeasonYear" Size="32" />
+                                <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
+                            </span>
+                        </td>
                         <td class="num">@(row.GridPosition?.ToString() ?? "—")</td>
                         <td class="num points">@Display.Points(row.Points)</td>
                         <td>@(row.Time ?? "—")</td>
@@ -65,12 +75,20 @@ else
                 }
                 else
                 {
+                    <div class="podium-media">
+                        <DriverAvatar DriverId="@row.DriverId" Name="@row.DriverName" TeamId="@row.TeamId" Season="SeasonYear" Size="40" />
+                        <TeamLogo TeamId="@row.TeamId" Name="@row.TeamName" Season="SeasonYear" Size="32" />
+                    </div>
                     <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
                     <p>@row.TeamName</p>
                     <p>@(row.Time ?? Display.Points(row.Points) + " pts")</p>
                 }
             </div>
             <div class="podium-step">@label</div>
+            @if (css == "p1")
+            {
+                <div class="chequer-strip podium-chequer" aria-hidden="true"></div>
+            }
         </article>
     };
 }

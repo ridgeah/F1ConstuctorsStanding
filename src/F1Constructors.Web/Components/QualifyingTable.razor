@@ -7,7 +7,7 @@
 else
 {
     <div class="table-wrap">
-        <table class="standings standings-qualy">
+        <table class="standings standings-qualy" data-motion="rows">
             <caption class="visually-hidden">Qualifying classification</caption>
             <thead>
                 <tr>
@@ -25,10 +25,20 @@ else
                     <tr class="@Display.TeamClass(row.TeamId)">
                         <td class="pos">@(row.GridPosition?.ToString() ?? "—")</td>
                         <td class="team">
-                            <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
-                            <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a> · Q1 @(row.Q1 ?? "—") · Q2 @(row.Q2 ?? "—")</span>
+                            <span class="identity">
+                                <DriverAvatar DriverId="@row.DriverId" Name="@row.DriverName" TeamId="@row.TeamId" Season="SeasonYear" Size="32" />
+                                <span>
+                                    <a class="team-name" href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                                    <span class="driver-meta"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a> · Q1 @(row.Q1 ?? "—") · Q2 @(row.Q2 ?? "—")</span>
+                                </span>
+                            </span>
                         </td>
-                        <td class="team-col"><a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a></td>
+                        <td class="team-col">
+                            <span class="identity">
+                                <TeamLogo TeamId="@row.TeamId" Name="@row.TeamName" Season="SeasonYear" Size="32" />
+                                <a href="@Season.WithSeason($"/team/{row.TeamId}")">@row.TeamName</a>
+                            </span>
+                        </td>
                         <td class="q-early">@(row.Q1 ?? "—")</td>
                         <td class="q-early">@(row.Q2 ?? "—")</td>
                         <td>@(row.Q3 ?? "—")</td>

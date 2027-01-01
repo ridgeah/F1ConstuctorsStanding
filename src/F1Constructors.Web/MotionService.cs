@@ -87,6 +87,27 @@ public sealed class MotionService : IAsyncDisposable
         }
     }
 
+    public async Task FocusSelectorAsync(string selector)
+    {
+        try
+        {
+            await EnsureStartedAsync();
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("focusSelector", selector);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
     public async Task PlayExitAsync(string selector)
     {
         try
