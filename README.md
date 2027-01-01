@@ -1,6 +1,6 @@
 # Gridline
 
-Unofficial Formula 1 companion for fans. Gridline is an unofficial, non-commercial fan project. It is not associated with Formula 1, the FIA, or any team. Formula 1, team names and logos are trademarks of their respective owners. Driver images and team logos remain the property of their respective owners. Data comes from the public f1api.dev service and, for driver headshots, OpenF1.
+Unofficial Formula 1 companion for fans. Gridline is an unofficial, non-commercial fan project. It is not associated with Formula 1, the FIA, or any team. Formula 1, team names and logos are trademarks of their respective owners. Driver images and team logos remain the property of their respective owners. Data comes from the public f1api.dev service and, for driver headshots and session graphs, [OpenF1](https://openf1.org/).
 
 **Live site:** [https://constructors-standings.vercel.app](https://constructors-standings.vercel.app)
 
@@ -30,7 +30,7 @@ The Vercel site is deployed manually from the published static `wwwroot` output.
 - `/races/{season}/{round}` — race and qualifying results, plus sprint where held
 - `/constructors` — constructors' championship
 - `/drivers` — drivers' championship
-- `/driver/{id}`, `/team/{id}`, `/circuit/{id}` — profiles and season results
+- `/driver/{id}`, `/team/{id}`, `/circuit/{id}` — profiles and season results. From 2023 onwards, a driver season page can open lap times, tyre strategy and pit stops for Race, Qualifying and sprint sessions, and compare against one other driver from the same session.
 - `/favourites` — drivers and teams starred on this device
 
 Add `?season=2025` to switch year. The season picker writes that query.
@@ -40,6 +40,8 @@ Add `?season=2025` to switch year. The season picker writes that query.
 `GET https://f1api.dev/api/current` and the matching season, standings, results, and profile endpoints.
 
 The API allows browser `GET` requests from any origin. Gridline caches responses in memory and `localStorage`, stays well under the published limit of 100 requests per 10 minutes, and shows labelled stale data if a refresh fails.
+
+Session graphs use [OpenF1](https://openf1.org/) from the 2023 season onwards. Chart data loads only after the visitor opens the analysis panel. Chart.js 4.6.5 is loaded lazily from `https://cdn.jsdelivr.net/npm/chart.js@4.6.5/+esm`. OpenF1 requests share a limiter of at most two requests per second and 28 requests per rolling minute. Seasons before 2023 keep the existing results table and do not request graph data. The OpenF1 tutorial by Attila Bordan was used as a behavioural reference only; no tutorial code or screenshots are included.
 
 On 29 Dec 2026 the 2026 season is complete and 2027 is unpublished, so the default season stays 2026 and home shows an off-season state.
 

@@ -1,88 +1,64 @@
-# Plan: Gridline Motion animations and media assets
+# Plan: Driver session graphs
 
 **Tier:** 3
-**Goal:** Add F1-style Motion animations, driver portraits and team logos or badges to Gridline.
-**Stacks:** ui-ux, blazor, csharp, api (consumer)
+**Goal:** Let a visitor open a driver's season results, choose a race and session, and see lap times, tyre strategy and pit stops, with optional comparison against one other driver.
+**Stacks:** blazor, csharp, api (OpenF1 consumer), ui-ux
 **Acceptance criteria:**
-- One PR against `main` with the spec title and one commit per work package.
-- Motion 15.1.0 loads lazily; existing routes, seasons, favourites and status states still work.
-- Images resolve local manifest → OpenF1 (2023+) → f1api.dev → fallback.
-- Reduced motion, keyboard, contrast, CLS and mobile layout checks pass.
+- One PR against `main` with the spec title and one commit per required work package.
+- Graphs from 2023 onwards for Race, Qualifying and sprint sessions that exist.
+- Comparison is exactly one other driver from a dropdown; none returns to the single-driver view.
+- Mapping uses calendar times and OpenF1 session driver numbers.
+- Lazy Chart.js, shared OpenF1 limiter and cache, reserved chart height, data tables, mobile and keyboard support.
 
 **Non-goals:**
-- React, new routes, accounts, backend, live timing, light mode, sound, video, official F1 logo or typeface, invented image URLs, unlicensed copied assets, merge, deploy.
+- WP5 optional extras, weekend-page panel, whole-field comparison, new routes, backend, live timing, merge, deploy, copied tutorial code.
 
 ## Shape
 
-- **Types and boundaries:** Core owns image mapping, URL validation, manifest parsing, OpenF1 matching and cache-key versions. Web owns `MotionService`, `MediaService`, `DriverAvatar`, `TeamLogo` and `CountUp`. `gridline.js` stays for focus and storage. `gridline-motion.js` owns presets.
-- **Seams under test:** Core xUnit with `StubHttpMessageHandler`; `node --test` for pure motion helpers; browser checks of routes, reduced motion, CDN block and image fallback.
-- **Subtract first:** none. Keep `gridline.js` unchanged.
+- **Types and boundaries:** Core owns OpenF1 graph client, limiter, cache, mapping and chart-data preparation. Web owns `DriverSessionGraphs`, `ChartService` and `gridline-charts.js`. Headshot `OpenF1Client` stays, but shares the limiter.
+- **Seams under test:** `SessionGraphResolver`, `OpenF1SessionGraphClient`, `SessionGraphService`, `OpenF1RequestLimiter`; Node tests for chart helpers; browser checks of the driver page.
+- **Subtract first:** none. Keep `OpenF1Client` fallback behaviour and `publish-static.sh` unchanged.
 
 ## Slices
 
 Each work package is one commit and must build and pass tests.
 
-### Slice 1: Motion runtime and pinned guidance
+### Slice 1: OpenF1 session data layer
 
-- **Delivers:** Lazy Motion load, page transition, reduced-motion handling, AI Kit files.
+- **Delivers:** Typed client, meeting/session/driver mapping, shared limiter, cache, in-flight dedupe.
 - **Blocked by:** none
-- **Files:** `Web/wwwroot/js/gridline-motion.js`, `Web/MotionService.cs`, `Web/Program.cs`, `Web/Layout/MainLayout.razor`, `Web/wwwroot/css/app.css`, `Web/_Imports.razor`, `.cursor/`, `.claude/`, `README.md`, `vercel.json`
-- **Interface:** `MotionService.SyncAsync(string key)`
-- **Check:** `dotnet test`; `node --test`; browser navigate and block CDN
-- **Verify:** content stays visible if Motion fails
-
-### Slice 2: Broadcast visual details
-
-- **Delivers:** Carbon, speed lines, chequer, motion tokens, portrait/logo slots, nav indicator.
-- **Blocked by:** Slice 1
-- **Files:** `Web/wwwroot/css/app.css`, `Web/Layout/MainLayout.razor`
-- **Check:** screenshots at 375 and 1280; keyboard focus
-- **Verify:** no page overflow
-
-### Slice 3: Image data, manifest and shared components
-
-- **Delivers:** DriverAvatar and TeamLogo with fallbacks.
-- **Blocked by:** Slice 1
-- **Files:** Core mapping, OpenF1 client, `MediaManifest`, `MediaService`, components, tests, `manifest.json`
-- **Interface:** `IMediaLookup.ResolveDriverAsync` / `ResolveTeam`
+- **Files:** `Core/ISessionGraphClient.cs`, `Core/OpenF1SessionGraphClient.cs`, `Core/SessionGraphModels.cs`, `Core/SessionGraphService.cs`, `Core/SessionGraphResolver.cs`, `Core/OpenF1RequestLimiter.cs`, `Core/OpenF1Client.cs`, `Web/Program.cs`, `tests/F1Constructors.Core.Tests/SessionGraphTests.cs`
+- **Interface:** `ISessionGraphService.ResolveWeekendAsync`, `LoadChartAsync`
 - **Check:** xUnit cases listed in the spec
-- **Verify:** blocked image falls back without layout shift
+- **Verify:** `dotnet test`
 
-### Slice 4: Home and standings animation
+### Slice 2: Lap time graphs
 
-- **Delivers:** Lights-out, pit-board, row entrance, FLIP, CountUp, portraits on Home and tables.
-- **Blocked by:** Slices 2 and 3
-- **Files:** `Home.razor`, `Constructors.razor`, `Drivers.razor`, `CountUp.razor`, motion JS/CSS
-- **Check:** season switch, reduced motion, 375 px tables
-- **Verify:** countdown does not replay animation
+- **Delivers:** Panel, View graph buttons, session picker, one-driver comparison dropdown, lap chart, table.
+- **Blocked by:** Slice 1
+- **Files:** `Driver.razor`, `DriverSessionGraphs.razor`, `ChartService.cs`, `gridline-charts.js`, `Program.cs`, `app.css`, `Display.cs`, `tests/js/gridline-charts.test.mjs`
+- **Check:** `dotnet test`; `node --test`; browser open both ways
+- **Verify:** no graph requests until the panel opens
 
-### Slice 5: Profile heroes
+### Slice 3: Tyre strategy and pit stops
 
-- **Delivers:** Two-column driver and team heroes with images.
-- **Blocked by:** Slice 4
-- **Files:** `Driver.razor`, `Team.razor`, `app.css`
-- **Check:** current, historical, unknown IDs at 375 and 1280
-- **Verify:** reused component updates image
+- **Delivers:** Remaining chart types, legends, tables, empty pit state.
+- **Blocked by:** Slice 2
+- **Files:** `DriverSessionGraphs.razor`, `gridline-charts.js`, `SessionGraphService.cs`, `app.css`, tests
+- **Check:** stint intervals, pit duration fallback, empty pits
+- **Verify:** China 2025 all three charts, with and without a comparison driver
 
-### Slice 6: Weekend, calendar, circuit, favourites
+### Slice 4: Mobile, accessibility, documentation
 
-- **Delivers:** Podium images and reveal, tab animation, calendar disclosure, favourite removal without reload.
-- **Blocked by:** Slice 5
-- **Files:** weekend/calendar/circuit/favourites pages and shared components
-- **Check:** China sprint weekend, future weekend, favourite add/remove
-- **Verify:** removal persists without loading flash
-
-### Slice 7: Document and verify
-
-- **Delivers:** README, footer attribution, full verification evidence.
-- **Blocked by:** Slice 6
-- **Files:** `README.md`, `MainLayout.razor`, verification fixes
+- **Delivers:** Verification fixes, README, footer attribution, screenshots, Lighthouse.
+- **Blocked by:** Slice 3
+- **Files:** `DriverSessionGraphs.razor`, `app.css`, `README.md`, `MainLayout.razor`
 - **Check:** spec verification suite
-- **Verify:** Lighthouse, screenshots, recording
+- **Verify:** 375 and 1280, reduced motion, Lighthouse CLS and accessibility
 
 ## Isolation
 
-Work proceeds sequentially on `cursor/gridline-motion-assets-c493` in this Cloud Agent checkout. Slices share CSS, layout and the motion module.
+Work proceeds sequentially on `cursor/driver-session-graphs-e2d1`. Slices share CSS, the chart module and Core services.
 
 ## Checkpoints
 

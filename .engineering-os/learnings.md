@@ -18,3 +18,4 @@ Default: commit this file so a later session can see a mistake that already happ
 | 2027-01-01 | Wrapping a standings name and country in a flex identity row concatenates the country onto the name | 1 | Keep `.team-country` as a block under the name |
 | 2027-01-01 | Motion 15.1.0 `+esm` does not export stagger, hover or press | 1 | Pin the documented URL and implement the missing helpers locally |
 | 2027-01-01 | A longer footer plus loading-to-content swap pushed CLS above 0.1 | 1 | Give `main` a viewport min-height so the footer stays put |
+| 2027-01-01 | OpenF1 empty endpoints return HTTP 404 with `{"detail":"No results found."}` | 1 | Treat that 404 body and an empty JSON array as no data, not as a hard error |

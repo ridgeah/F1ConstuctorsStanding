@@ -205,7 +205,7 @@ function buildConfig(library, payload, reduced) {
     const line = cssVar("--line", "#2c3648");
     const background = cssVar("--bg-elevated", "#10151d");
     const font = "Source Sans 3, Segoe UI, sans-serif";
-    const mobile = Boolean(payload?.mobile);
+    const mobile = Boolean(payload?.mobile) || (typeof window !== "undefined" && window.innerWidth < 768);
     const animation = reduced || payload?.animate === false ? false : { duration: 240 };
 
     if (payload?.kind === "tyres") {
@@ -273,7 +273,7 @@ function lapConfig(payload, theme) {
                     grid: { color: theme.line }
                 },
                 y: {
-                    title: { display: true, text: theme.mobile ? "Time" : "Lap time (s)", color: theme.muted, font: { family: theme.font } },
+                    title: { display: true, text: theme.mobile ? "Time (s)" : "Lap time (s)", color: theme.muted, font: { family: theme.font } },
                     ticks: { color: theme.muted, maxTicksLimit: theme.mobile ? 5 : 8, font: { family: theme.font } },
                     grid: { color: theme.line },
                     beginAtZero: false
@@ -308,7 +308,13 @@ function tyreConfig(payload, theme) {
             plugins: {
                 legend: {
                     display: true,
-                    labels: { color: theme.text, font: { family: theme.font } }
+                    labels: {
+                        color: theme.text,
+                        font: { family: theme.font },
+                        filter(item, data) {
+                            return data.datasets.findIndex((dataset) => dataset.label === item.text) === item.datasetIndex;
+                        }
+                    }
                 },
                 tooltip: {
                     callbacks: {
@@ -377,7 +383,7 @@ function pitConfig(payload, theme) {
                     grid: { color: theme.line }
                 },
                 y: {
-                    title: { display: true, text: "Pit-lane time", color: theme.muted, font: { family: theme.font } },
+                    title: { display: true, text: theme.mobile ? "Pit-lane (s)" : "Pit-lane time (s)", color: theme.muted, font: { family: theme.font } },
                     ticks: { color: theme.muted, font: { family: theme.font } },
                     grid: { color: theme.line },
                     beginAtZero: true

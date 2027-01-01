@@ -224,7 +224,7 @@ body {
     background: var(--accent-soft);
 }
 
-.site-nav a:focus-visible, .tab:focus-visible, .tab-bar a:focus-visible, .retry:focus-visible, .fav:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, button:focus-visible {
+.site-nav a:focus-visible, .tab:focus-visible, .tab-bar a:focus-visible, .retry:focus-visible, .fav:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible, .graph-link:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
@@ -908,7 +908,7 @@ a { color: var(--text); }
     touch-action: pan-y;
 }
 .chart-frame-laps, .chart-frame-pits { height: 280px; }
-.chart-frame-tyres { min-height: 160px; height: 172px; overflow-y: auto; }
+.chart-frame-tyres { min-height: 200px; height: 220px; overflow-y: auto; padding-bottom: 1.4rem; }
 .chart-frame-tyres canvas { min-height: 160px; }
 .chart-frame canvas { width: 100% !important; height: 100% !important; }
 .chart-status { min-height: 1.4rem; color: var(--muted); margin-top: 0.6rem; }
@@ -929,7 +929,9 @@ a { color: var(--text); }
 @media (min-width: 768px) {
     .chart-frame { min-height: 380px; }
     .chart-frame-laps, .chart-frame-pits { height: 380px; }
-    .chart-frame-tyres { height: 172px; }
+    .chart-frame-tyres { height: 196px; }
+    .session-graphs-toolbar { display: flex; flex-wrap: wrap; align-items: end; }
+    .session-select { min-width: 16rem; }
     .session-graphs-toolbar { grid-template-columns: 1fr; }
 }
 

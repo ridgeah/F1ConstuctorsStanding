@@ -445,8 +445,8 @@ public sealed class SessionGraphService : ISessionGraphService
         return chart switch
         {
             SessionChartKind.LapTimes => $"{versus}: {laps.FirstOrDefault()?.LapsCompleted ?? 0} laps with a recorded time" + (hideSlow ? ", with slow laps hidden on the chart." : "."),
-            SessionChartKind.TyreStrategy => $"{versus}: {tyres.Count} tyre stints.",
-            _ => pits.Count == 0 ? "No pit stops recorded for this driver in this session." : $"{versus}: {pits.Count} pit-lane visits."
+            SessionChartKind.TyreStrategy => $"{versus}: {tyres.Count} {(tyres.Count == 1 ? "tyre stint" : "tyre stints")}.",
+            _ => pits.Count == 0 ? "No pit stops recorded for this driver in this session." : $"{versus}: {pits.Count} {(pits.Count == 1 ? "pit-lane visit" : "pit-lane visits")}."
         };
     }
 

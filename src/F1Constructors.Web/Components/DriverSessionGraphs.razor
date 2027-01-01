@@ -78,7 +78,7 @@
             <button type="button" class="tab" id="@_closeId" @onclick="CloseAsync">Close graphs</button>
         </div>
 
-        <div class="chart-status" aria-live="polite">@_liveMessage</div>
+        <div class="chart-status visually-hidden" aria-live="polite">@_liveMessage</div>
 
         @if (_loading)
         {
@@ -110,19 +110,26 @@
                 <p class="session-summary">
                     @current.LapsCompleted laps with a recorded time
                     · Best lap @Display.LapTime(current.BestLap)
-                    · @current.PitVisits pit visits
+                    · @current.PitVisits @(current.PitVisits == 1 ? "pit visit" : "pit visits")
                 </p>
             }
             @if (_chart.Data.PitMarkersUnavailable && _chartKind == SessionChartKind.LapTimes)
             {
                 <p class="muted">Pit markers are unavailable.</p>
             }
-            <p class="muted">@_chart.Data.Summary</p>
+            @if (_chartKind != SessionChartKind.LapTimes)
+            {
+                <p class="muted">@_chart.Data.Summary</p>
+            }
+            else
+            {
+                <p class="muted">Pit out-laps use a diamond marker, pit in-laps use a square marker, and the fastest lap has a purple ring.</p>
+            }
             @if (_chartKind == SessionChartKind.PitStops && (_session is "Qualifying" or "Sprint qualifying"))
             {
                 <p class="muted">These records are pit-lane visits.</p>
             }
-            <div class="@ChartFrameClass" tabindex="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? 0 : null)" aria-label="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? "Tyre strategy chart" : null)">
+            <div class="@ChartFrameClass" style="@TyreFrameStyle" tabindex="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? 0 : null)" aria-label="@(_chartKind == SessionChartKind.TyreStrategy && DisplayedDriverCount > 8 ? "Tyre strategy chart" : null)">
                 <canvas id="@_canvasId" role="img" aria-label="@_chart.Data.Summary"></canvas>
             </div>
         }
@@ -271,6 +278,10 @@
         _sessionDrivers.Where(item => _chart?.CurrentDriver is null || item.DriverNumber != _chart.CurrentDriver.DriverNumber);
 
     private int DisplayedDriverCount => _comparison is null ? 1 : 2;
+
+    private string? TyreFrameStyle => _chartKind == SessionChartKind.TyreStrategy
+        ? $"height:{Math.Max(160, 100 + (36 * DisplayedDriverCount))}px;max-height:{(DisplayedDriverCount > 8 ? "420px" : "none")}"
+        : null;
 
     private string ChartFrameClass => _chartKind switch
     {
@@ -484,7 +495,7 @@
         _status = status;
         _message = message;
         _loading = false;
-        _liveMessage = message;
+        _liveMessage = status == SessionGraphStatus.Ok ? "Session data loaded." : message;
     }
 
     private string PayloadKey() =>
