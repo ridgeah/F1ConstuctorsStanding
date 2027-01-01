@@ -2,6 +2,7 @@
 @inject IF1Catalog Catalog
 @inject SeasonContext Season
 @inject IFavouritesStore Favourites
+@inject MotionService Motion
 
 <PageTitle>Gridline · @(_page?.TeamName ?? "Team")</PageTitle>
 
@@ -20,15 +21,20 @@ else if (_status == LoadStatus.Empty)
 }
 else if (_page is not null)
 {
-    <section class="broadcast-hero @Display.TeamClass(_page.TeamId)">
-        <p class="eyebrow">@(_page.Nationality ?? "Team")</p>
-        <h1>@_page.TeamName</h1>
-        <p class="lede">
-            Championship P@(_page.ChampionshipPosition?.ToString() ?? "—")
-            · @Display.Points(_page.Points ?? 0) pts
-            · first appeared @(_page.FirstAppearance?.ToString() ?? "—")
-        </p>
-        <FavouriteButton Active="_favourite" Label="@_page.TeamName" OnToggle="ToggleAsync" />
+    <section class="broadcast-hero profile-hero @Display.TeamClass(_page.TeamId)" data-motion="pit-board">
+        <div class="hero-copy">
+            <p class="eyebrow">@(_page.Nationality ?? "Team")</p>
+            <h1>@_page.TeamName</h1>
+            <p class="lede">
+                Championship P@(_page.ChampionshipPosition?.ToString() ?? "—")
+                · <CountUp Value="@(_page.Points ?? 0)" /> pts
+                · first appeared @(_page.FirstAppearance?.ToString() ?? "—")
+            </p>
+            <FavouriteButton Active="_favourite" Label="@_page.TeamName" OnToggle="ToggleAsync" />
+        </div>
+        <div class="profile-media">
+            <TeamLogo TeamId="@_page.TeamId" Name="@_page.TeamName" Season="_season" Size="144" Eager="true" />
+        </div>
     </section>
     <StaleBanner Visible="_stale" />
     @if (_page.Drivers.Count == 0)
@@ -37,7 +43,7 @@ else if (_page is not null)
     }
     else
     {
-        <div class="table-wrap">
+        <div class="table-wrap" data-motion="reveal">
             <table class="standings">
                 <thead>
                     <tr>
@@ -50,9 +56,14 @@ else if (_page is not null)
                 <tbody>
                     @foreach (var row in _page.Drivers)
                     {
-                        <tr>
+                        <tr class="@Display.TeamClass(_page.TeamId)">
                             <td class="pos">@(row.Position?.ToString() ?? "—")</td>
-                            <td><a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a></td>
+                            <td>
+                                <span class="identity">
+                                    <DriverAvatar DriverId="@row.DriverId" Name="@row.DriverName" TeamId="@_page.TeamId" Season="_season" Size="32" KnownImageUrl="@row.ImageUrl" ShortName="@row.ShortName" />
+                                    <a href="@Season.WithSeason($"/driver/{row.DriverId}")">@row.DriverName</a>
+                                </span>
+                            </td>
                             <td class="num">@Display.Points(row.Points)</td>
                             <td class="num">@row.Wins</td>
                         </tr>
@@ -71,10 +82,19 @@ else if (_page is not null)
     private TeamPage? _page;
     private bool _stale;
     private bool _favourite;
+    private int _season;
     private string _error = "The team profile could not be loaded.";
     private int _loadId;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_page is not null && _status == LoadStatus.Ready)
+        {
+            await Motion.SyncAsync($"team|{TeamId}|{_season}|ready");
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -85,7 +105,8 @@ else if (_page is not null)
             await Season.EnsureLoadedAsync(Display.ParseSeason(SeasonQuery));
             var favourites = await Favourites.GetAsync();
             _favourite = favourites.IsTeamFavourite(TeamId);
-            var result = await Catalog.GetTeamAsync(Season.SelectedSeason ?? Season.DefaultSeason, TeamId);
+            _season = Season.SelectedSeason ?? Season.DefaultSeason;
+            var result = await Catalog.GetTeamAsync(_season, TeamId);
             if (loadId != _loadId) return;
             _page = result.Value;
             _stale = result.IsStale;

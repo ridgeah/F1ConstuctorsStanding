@@ -271,6 +271,34 @@ body {
 
 .hero-copy { position: relative; z-index: 1; }
 
+.profile-hero {
+    display: grid;
+    gap: 1rem;
+    align-items: center;
+}
+
+.profile-media {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 9rem;
+}
+
+.car-number {
+    position: absolute;
+    right: 0.2rem;
+    font-family: "Bebas Neue", sans-serif;
+    font-size: clamp(4.5rem, 18vw, 7.5rem);
+    line-height: 0.8;
+    color: rgba(244, 247, 251, 0.12);
+    pointer-events: none;
+}
+
+@media (min-width: 768px) {
+    .profile-hero { grid-template-columns: 1.4fr auto; }
+}
+
 .speed-lines { display: none; }
 
 .start-lights {
