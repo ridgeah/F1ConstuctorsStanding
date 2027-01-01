@@ -5,6 +5,13 @@ window.gridlineFocusMain = function () {
     }
 };
 
+window.gridlineFocusById = function (id) {
+    const element = document.getElementById(id);
+    if (element) {
+        element.focus();
+    }
+};
+
 window.gridlineStorage = {
     get(key) {
         try {
