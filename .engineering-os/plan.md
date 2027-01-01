@@ -1,80 +1,88 @@
-# Plan: Gridline broadcast redesign
+# Plan: Gridline Motion animations and media assets
 
 **Tier:** 3
-**Goal:** Redesign Gridline as a dark, TV-broadcast motorsport companion that works first on a phone.
-**Stacks:** ui-ux, blazor, csharp
+**Goal:** Add F1-style Motion animations, driver portraits and team logos or badges to Gridline.
+**Stacks:** ui-ux, blazor, csharp, api (consumer)
 **Acceptance criteria:**
-- Every page uses a new dark, broadcast-style motorsport theme with team colour accents.
-- Mobile has a bottom tab bar with every section reachable; desktop has a clean top or side navigation.
-- Home leads with a bold hero for the next race, or the champions in the off-season.
-- Calendar is compact and scannable, with session times available per round.
-- Results highlight the podium and keep the full classification.
-- Standings, driver, team, circuit and favourites pages are redesigned to match.
-- All existing features, routes, favourites and loading/empty/error/stale states still work.
-- Accessible contrast, visible focus, reduced motion respected, no horizontal overflow at 375px.
-- Out of scope: new features, light mode, official F1 logos or photos.
+- One PR against `main` with the spec title and one commit per work package.
+- Motion 15.1.0 loads lazily; existing routes, seasons, favourites and status states still work.
+- Images resolve local manifest → OpenF1 (2023+) → f1api.dev → fallback.
+- Reduced motion, keyboard, contrast, CLS and mobile layout checks pass.
 
 **Non-goals:**
-- New data, routes, accounts, light mode, official F1 logos or photos, deploy, merge
+- React, new routes, accounts, backend, live timing, light mode, sound, video, official F1 logo or typeface, invented image URLs, unlicensed copied assets, merge, deploy.
 
 ## Shape
 
-- **Types and boundaries:** Keep `IF1Catalog`, `SeasonContext`, `IFavouritesStore`, and all routes. Web owns theme tokens, shell navigation, and page markup. `Display.TeamClass` remains the team-colour seam.
-- **Seams under test:** existing Core xUnit suite; browser checks of routes, favourites, season picker, and loading/empty/error/stale states.
-- **Subtract first:** olive/amber tokens, home and footer caching copy, mobile scrolling pill nav, long calendar cards as the only calendar view.
+- **Types and boundaries:** Core owns image mapping, URL validation, manifest parsing, OpenF1 matching and cache-key versions. Web owns `MotionService`, `MediaService`, `DriverAvatar`, `TeamLogo` and `CountUp`. `gridline.js` stays for focus and storage. `gridline-motion.js` owns presets.
+- **Seams under test:** Core xUnit with `StubHttpMessageHandler`; `node --test` for pure motion helpers; browser checks of routes, reduced motion, CDN block and image fallback.
+- **Subtract first:** none. Keep `gridline.js` unchanged.
 
 ## Slices
 
-Each slice is a thin end-to-end behaviour, verifiable on its own.
+Each work package is one commit and must build and pass tests.
 
-### Slice 1: Dark broadcast shell and navigation
+### Slice 1: Motion runtime and pinned guidance
 
-- **Delivers:** Every route sits in the new dark theme. Mobile shows a five-item bottom tab bar; desktop shows a clean top nav. Season picker, skip link, and unofficial notice still work.
+- **Delivers:** Lazy Motion load, page transition, reduced-motion handling, AI Kit files.
 - **Blocked by:** none
-- **Files:** `wwwroot/css/app.css`, `wwwroot/index.html`, `Layout/MainLayout.razor`
-- **Interface:** consumes `SeasonContext`; produces labelled nav links for `/`, `/calendar`, `/constructors`, `/drivers`, `/favourites`
-- **Check:** browser at 375px and 1280px; keyboard tab through nav; no page overflow
-- **Verify:** `dotnet build`; browser
+- **Files:** `Web/wwwroot/js/gridline-motion.js`, `Web/MotionService.cs`, `Web/Program.cs`, `Web/Layout/MainLayout.razor`, `Web/wwwroot/css/app.css`, `Web/_Imports.razor`, `.cursor/`, `.claude/`, `README.md`, `vercel.json`
+- **Interface:** `MotionService.SyncAsync(string key)`
+- **Check:** `dotnet test`; `node --test`; browser navigate and block CDN
+- **Verify:** content stays visible if Motion fails
 
-### Slice 2: Home hero for in-season and off-season
+### Slice 2: Broadcast visual details
 
-- **Delivers:** Home opens with next race and countdown in season, or the two champions in the off-season. Caching copy is gone. Latest result and top of both tables remain.
+- **Delivers:** Carbon, speed lines, chequer, motion tokens, portrait/logo slots, nav indicator.
 - **Blocked by:** Slice 1
-- **Files:** `Pages/Home.razor`, `Display.cs` if countdown formatting changes, `app.css`
-- **Interface:** consumes `HomeSnapshot`
-- **Check:** default 29 Dec 2026 shows champions; a mid-2026 clock shows next race and countdown
-- **Verify:** browser
+- **Files:** `Web/wwwroot/css/app.css`, `Web/Layout/MainLayout.razor`
+- **Check:** screenshots at 375 and 1280; keyboard focus
+- **Verify:** no page overflow
 
-### Slice 3: Compact calendar with session times
+### Slice 3: Image data, manifest and shared components
 
-- **Delivers:** Calendar is a scannable round list. Session times remain available per round.
+- **Delivers:** DriverAvatar and TeamLogo with fallbacks.
 - **Blocked by:** Slice 1
-- **Files:** `Pages/Calendar.razor`, `app.css`
-- **Interface:** consumes `SeasonCalendar`
-- **Check:** each round shows name and race time; expanding a round reveals session times
-- **Verify:** browser
+- **Files:** Core mapping, OpenF1 client, `MediaManifest`, `MediaService`, components, tests, `manifest.json`
+- **Interface:** `IMediaLookup.ResolveDriverAsync` / `ResolveTeam`
+- **Check:** xUnit cases listed in the spec
+- **Verify:** blocked image falls back without layout shift
 
-### Slice 4: Podium-first weekend results
+### Slice 4: Home and standings animation
 
-- **Delivers:** Race and sprint results show a podium, then the full classification. Qualifying stays complete. Session tabs still work.
-- **Blocked by:** Slice 1
-- **Files:** `Pages/Weekend.razor`, `Components/ResultTable.razor`, `Components/QualifyingTable.razor`, `app.css`
-- **Interface:** consumes `WeekendResults`
-- **Check:** a completed round shows P1–P3 and the rest of the table; China still has sprint tabs
-- **Verify:** browser
+- **Delivers:** Lights-out, pit-board, row entrance, FLIP, CountUp, portraits on Home and tables.
+- **Blocked by:** Slices 2 and 3
+- **Files:** `Home.razor`, `Constructors.razor`, `Drivers.razor`, `CountUp.razor`, motion JS/CSS
+- **Check:** season switch, reduced motion, 375 px tables
+- **Verify:** countdown does not replay animation
 
-### Slice 5: Standings, entity, favourites, and status pages
+### Slice 5: Profile heroes
 
-- **Delivers:** Drivers, constructors, driver, team, circuit, favourites, and not-found pages match the new design. Favourites, season query, and loading/empty/error/stale states still work.
-- **Blocked by:** Slice 1
-- **Files:** remaining pages and shared components, `app.css`, `README.md` if the visual description changes
-- **Interface:** existing page models and favourite store
-- **Check:** star a driver, reload favourites; switch season; confirm stale/error/empty panels still render
-- **Verify:** `dotnet test`; browser desktop and mobile
+- **Delivers:** Two-column driver and team heroes with images.
+- **Blocked by:** Slice 4
+- **Files:** `Driver.razor`, `Team.razor`, `app.css`
+- **Check:** current, historical, unknown IDs at 375 and 1280
+- **Verify:** reused component updates image
+
+### Slice 6: Weekend, calendar, circuit, favourites
+
+- **Delivers:** Podium images and reveal, tab animation, calendar disclosure, favourite removal without reload.
+- **Blocked by:** Slice 5
+- **Files:** weekend/calendar/circuit/favourites pages and shared components
+- **Check:** China sprint weekend, future weekend, favourite add/remove
+- **Verify:** removal persists without loading flash
+
+### Slice 7: Document and verify
+
+- **Delivers:** README, footer attribution, full verification evidence.
+- **Blocked by:** Slice 6
+- **Files:** `README.md`, `MainLayout.razor`, verification fixes
+- **Check:** spec verification suite
+- **Verify:** Lighthouse, screenshots, recording
 
 ## Isolation
 
-The Cloud Agent harness uses one checkout, and `.engineering-os/state.md` is gitignored there. Work proceeds on `cursor/gridline-broadcast-redesign-ab62` in this checkout. Slices share CSS and layout, so they run sequentially rather than in parallel worktrees.
+Work proceeds sequentially on `cursor/gridline-motion-assets-c493` in this Cloud Agent checkout. Slices share CSS, layout and the motion module.
 
 ## Checkpoints
 

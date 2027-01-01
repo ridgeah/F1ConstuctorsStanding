@@ -166,7 +166,7 @@ function playPageEnter() {
         setFinal(page);
         return;
     }
-    animateSafe(page, { opacity: [0, 1], y: [8, 0] }, { duration: PRESETS.page, ease: PRESETS.easeOut });
+    animateSafe(page, { y: [8, 0] }, { duration: PRESETS.page, ease: PRESETS.easeOut });
     const clear = () => {
         page.style.transform = "";
         page.style.opacity = "";
@@ -217,7 +217,7 @@ function playPitBoard(key) {
         }
         animateSafe(
             node,
-            { opacity: [0, 1], x: [-20, 0] },
+            { x: [-20, 0] },
             { duration: PRESETS.pitBoard, delay: staggerDelay(index, 40, 240), ease: PRESETS.easeOut }
         );
     });
@@ -238,7 +238,7 @@ function playRows(key) {
             }
             animateSafe(
                 row,
-                { opacity: [0, 1], x: [-12, 0] },
+                { x: [-12, 0] },
                 { duration: PRESETS.rows, delay: staggerDelay(index, 30, 330), ease: PRESETS.easeOut }
             );
         });
@@ -261,7 +261,7 @@ function playReveal(key) {
                 return;
             }
             remember(node, key);
-            animateSafe(node, { opacity: [0, 1], y: [12, 0] }, { duration: PRESETS.reveal, ease: PRESETS.easeOut });
+            animateSafe(node, { y: [12, 0] }, { duration: PRESETS.reveal, ease: PRESETS.easeOut });
         }, { amount: 0.2 });
         if (typeof stop === "function") {
             revealStops.push(stop);
@@ -368,7 +368,7 @@ function playPodium(key) {
             setFinal(place);
             return;
         }
-        animateSafe(place, { opacity: [0, 1], y: [18, 0] }, { duration: 0.28, delay: index * 0.16, ease: PRESETS.easeOut });
+        animateSafe(place, { y: [18, 0] }, { duration: 0.28, delay: index * 0.16, ease: PRESETS.easeOut });
     });
 }
 
@@ -382,7 +382,7 @@ function playTab(key) {
         setFinal(panel);
         return;
     }
-    animateSafe(panel, { opacity: [0, 1], y: [8, 0] }, { duration: 0.2, ease: PRESETS.easeOut });
+    animateSafe(panel, { y: [8, 0] }, { duration: 0.2, ease: PRESETS.easeOut });
 }
 
 function bindDetails() {
@@ -403,7 +403,7 @@ function onDetailsToggle(event) {
         setFinal(list);
         return;
     }
-    animateSafe(list, { opacity: [0, 1], y: [8, 0] }, { duration: PRESETS.base, ease: PRESETS.easeOut });
+    animateSafe(list, { y: [8, 0] }, { duration: PRESETS.base, ease: PRESETS.easeOut });
 }
 
 function bindFavourites() {
@@ -449,12 +449,10 @@ export async function start() {
     reducedQuery.addEventListener?.("change", onReducedChange);
     bindDetails();
     bindFavourites();
-    try {
-        await motion();
-    } catch {
+    motion().catch(() => {
         motionApi = null;
-    }
-    return Boolean(motionApi);
+    });
+    return true;
 }
 
 export async function sync(key) {
@@ -466,6 +464,12 @@ export async function sync(key) {
     disposeDetached();
     try {
         await start();
+        if (!motionApi) {
+            await Promise.race([
+                motion().catch(() => null),
+                new Promise((resolve) => window.setTimeout(resolve, 300))
+            ]);
+        }
     } catch {
         motionApi = null;
     }
@@ -512,7 +516,7 @@ export function playFlip(listId) {
     });
     deltas.forEach(({ row, delta }) => {
         if (delta == null) {
-            animateSafe(row, { opacity: [0, 1] }, { duration: PRESETS.base, ease: PRESETS.easeOut });
+            animateSafe(row, { x: [-12, 0] }, { duration: PRESETS.base, ease: PRESETS.easeOut });
             return;
         }
         if (Math.abs(delta) < 1) {

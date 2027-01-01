@@ -33,6 +33,10 @@
     min-width: 0;
 }
 
+main#main {
+    min-height: 100vh;
+}
+
 * { box-sizing: border-box; }
 
 html {
@@ -744,6 +748,8 @@ a { color: var(--text); }
 .team { display: flex; flex-direction: column; gap: 0.15rem; }
 .team-name { font-weight: 600; }
 .team-country, .driver-meta { color: var(--muted); font-size: 0.92rem; }
+.team-country { display: block; }
+.team .identity > span { display: flex; flex-direction: column; min-width: 0; }
 .driver-meta { display: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .points { font-weight: 700; }
@@ -797,7 +803,7 @@ a { color: var(--text); }
 .team-simtek { --team: #7c3aed; }
 .team-pacific { --team: #0ea5e9; }
 
-.site-footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.92rem; }
+.site-footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.92rem; min-height: 5.5rem; }
 
 .visually-hidden {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

@@ -3,6 +3,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject MotionService Motion
+@inject MediaService Media
 @implements IAsyncDisposable
 
 <a class="skip-link" href="@SkipHref" @onclick="FocusMainAsync" @onclick:preventDefault="true">Skip to content</a>
@@ -42,7 +43,29 @@
 </main>
 
 <footer class="site-footer">
-    <p>Gridline is an unofficial fan project. It is not associated with Formula 1, the FIA, or any team. Data comes from the public f1api.dev service.</p>
+    <p>Gridline is an unofficial, non-commercial fan project. It is not associated with Formula 1, the FIA, or any team. Formula 1, team names and logos are trademarks of their respective owners. Driver images and team logos remain the property of their respective owners. Data comes from the public f1api.dev service@(_remoteImages ? " and, for driver headshots, OpenF1" : "").</p>
+    @if (_credits.Count > 0)
+    {
+        <details class="footer-credits">
+            <summary>Image credits</summary>
+            <ul>
+                @foreach (var credit in _credits)
+                {
+                    <li>
+                        @credit.Credit
+                        @if (!string.IsNullOrWhiteSpace(credit.SourceUrl))
+                        {
+                            <span> · <a href="@credit.SourceUrl">Source</a></span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(credit.Licence))
+                        {
+                            <span> · @credit.Licence</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </details>
+    }
 </footer>
 
 <nav class="tab-bar" aria-label="Primary">
@@ -143,11 +166,25 @@
             await SyncMotionAsync();
         });
 
+    private bool _remoteImages = true;
+    private IReadOnlyList<ManifestCredit> _credits = [];
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await Motion.EnsureStartedAsync();
+            try
+            {
+                var manifest = await Media.GetManifestAsync();
+                _remoteImages = manifest.RemoteDriverImages;
+                _credits = manifest.Credits();
+                StateHasChanged();
+            }
+            catch (Exception)
+            {
+                _remoteImages = false;
+            }
         }
 
         await SyncMotionAsync();
